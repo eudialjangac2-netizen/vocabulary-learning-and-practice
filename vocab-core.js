@@ -296,7 +296,7 @@
     'word': 'word', 'tu': 'word', 'ipa': 'ipa', 'phien am': 'ipa', 'pos': 'pos', 'loai tu': 'pos', 'type': 'type', 'loai': 'type',
     'en': 'en', 'nghia tieng anh': 'en', 'vi': 'vi', 'nghia tieng viet': 'vi',
     'ex_reading': 'exReading', 'cau vi du trong bai': 'exReading', 'cau vi du bai doc': 'exReading',
-    'ex_new': 'exNew', 'cau vi du moi': 'exNew', 'synonyms': 'synonyms', 'dong nghia': 'synonyms',
+    'ex_new': 'exNew', 'cau vi du moi': 'exNew', 'ex_new2': 'exNew2', 'cau vi du moi 2': 'exNew2', 'ex_new3': 'exNew3', 'cau vi du moi 3': 'exNew3', 'synonyms': 'synonyms', 'dong nghia': 'synonyms',
     'distractors': 'distractors', 'dap an nhieu': 'distractors', 'family': 'family', 'ho tu': 'family',
     'readings': 'readings', 'bai reading': 'readings', 'bai doc': 'readings', 'topic': 'topic', 'chu de': 'topic',
     'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id'
@@ -363,6 +363,14 @@
     for (var i = 0; i < D.words.length; i++) if (U.allForms(D.words[i]).indexOf(s) >= 0) return D.words[i];
     return null;
   };
+  // Các câu ví dụ MỚI của một từ (tối đa 3: ex_new, ex_new2, ex_new3). Mỗi cấp vận dụng dùng một câu khác nhau.
+  U.exList = function (w) { return [w.exNew, w.exNew2, w.exNew3].filter(function (x) { return x && String(x).trim(); }); };
+  // k = 0,1,2: câu theo thứ tự cấp (thiếu thì lấy vòng lại); k = null: ngẫu nhiên
+  U.exAt = function (w, k) {
+    var a = U.exList(w); if (!a.length) return '';
+    if (k == null) return a[Math.floor(U.rand() * a.length)];
+    return a[k % a.length];
+  };
   // câu ví dụ lấy từ bài đọc (chỉ cho flashcard): nhập tay hoặc tự cắt từ bài
   D.exampleFor = function (w, readingId) {
     if (w.exReading) {
@@ -392,14 +400,19 @@
       if (!w.readings.length) add('warn', w.id, 'Chưa gắn bài Reading nào (chỉ xuất hiện trong kho core)');
       w.readings.forEach(function (rid) { if (!rids[rid]) add('error', w.id, 'Bài Reading "' + rid + '" không có trong readings.json'); });
       if (w.type === 'core') {
-        if (!w.exNew) add('warn', w.id, 'Từ core chưa có câu ví dụ MỚI (cần cho Vận dụng)');
+        var exs = U.exList(w);
+        if (!exs.length) add('warn', w.id, 'Từ core chưa có câu ví dụ MỚI (cần cho Vận dụng)');
         else {
-          var segs = U.parseGaps(w.exNew, w.id), bl = segs.filter(function (s) { return s.t === 'blank'; });
-          if (bl.length !== 1) add('error', w.id, 'Câu ví dụ MỚI phải có đúng 1 chỗ trống dạng [[từ]]');
-          else {
-            var slot = U.slotOf(bl[0].form, w);
-            if (slot == null) add('warn', w.id, 'Dạng "' + bl[0].form + '" khác họ -s/-ed/-ing nên chỉ dùng được ở cloze, không đưa vào trắc nghiệm');
-          }
+          if (exs.length < 3) add('warn', w.id, 'Chỉ có ' + exs.length + '/3 câu ví dụ MỚI (ex_new, ex_new2, ex_new3) — các cấp vận dụng sẽ phải dùng lại câu giống nhau');
+          exs.forEach(function (ex, xi) {
+            var segs = U.parseGaps(ex, w.id), bl = segs.filter(function (s) { return s.t === 'blank'; });
+            if (bl.length !== 1) add('error', w.id, 'Câu ví dụ MỚI #' + (xi + 1) + ' phải có đúng 1 chỗ trống dạng [[từ]]');
+            else {
+              var slot = U.slotOf(bl[0].form, w);
+              if (slot == null) add('warn', w.id, 'Câu #' + (xi + 1) + ': dạng "' + bl[0].form + '" khác họ -s/-ed/-ing nên chỉ dùng được ở cloze, không đưa vào trắc nghiệm');
+            }
+          });
+          if (new Set(exs.map(function (x) { return x.toLowerCase(); })).size < exs.length) add('warn', w.id, 'Có câu ví dụ MỚI trùng nhau');
         }
         if (!w.synonyms.length) add('warn', w.id, 'Từ core chưa có từ/cụm đồng nghĩa (cần cho cloze Vận dụng 4)');
       }
@@ -424,8 +437,16 @@
       var coreIds = ws.filter(function (w) { return w.type === 'core'; }).map(function (w) { return w.id; });
       var inApply = {};
       (r.apply || []).forEach(function (b) { U.parseGaps(b.text || '').forEach(function (s) { if (s.t === 'blank') inApply[s.wid] = 1; }); });
-      if ((r.apply || []).length) coreIds.forEach(function (id) { if (!inApply[id]) add('warn', r.id, 'Từ core "' + id + '" chưa có chỗ trống nào trong các đoạn vận dụng'); });
-      else add('warn', r.id, 'Chưa có đoạn văn vận dụng (apply) — Vận dụng 2–4 sẽ bị bỏ qua cho bài này');
+      if ((r.apply || []).length) {
+        coreIds.forEach(function (id) { if (!inApply[id]) add('warn', r.id, 'Từ core "' + id + '" chưa có chỗ trống nào trong các đoạn vận dụng'); });
+        if (V.Act && V.Act.passagePlan) {                      // mỗi cấp vận dụng 2–4 nên có đoạn văn RIÊNG
+          var pl = V.Act.passagePlan({ reading: r, words: ws }, true);
+          ['app2', 'app3', 'app4'].forEach(function (lv) {
+            if (pl.reused[lv].length) add('warn', r.id, 'Vận dụng ' + lv.slice(3) + ' phải dùng lại đoạn văn của cấp khác để phủ hết từ (' + pl.reused[lv].join(', ') + '). Cần thêm đoạn văn mới (gắn "for": ["' + lv + '"]).');
+            if (pl.missing[lv].length) add('warn', r.id, 'Vận dụng ' + lv.slice(3) + ' không có chỗ trống cho: ' + pl.missing[lv].join(', '));
+          });
+        }
+      } else add('warn', r.id, 'Chưa có đoạn văn vận dụng (apply) — Vận dụng 2–4 sẽ bị bỏ qua cho bài này');
     });
     return out;
   };
@@ -484,6 +505,31 @@
       } else viaTTS();
     });
   };
+  // đọc một đoạn văn bản bất kỳ bằng TTS → Promise<boolean> (true = đọc xong). Dùng cho Nhận biết 1 mức 2.
+  A.speakOk = function () { return A.ttsOk() && CFG().audio.mode !== 'mp3'; };
+  A.speak = function (text, opts) {
+    opts = opts || {};
+    A.stop();
+    var my = A._tok, ac = CFG().audio;
+    return new Promise(function (resolve) {
+      var done = false, tm;
+      function fin(ok) {
+        if (done) return; done = true; clearTimeout(tm);
+        if (!ok && my === A._tok) A.failures++;
+        resolve(ok && my === A._tok);
+      }
+      if (!A.speakOk()) return fin(false);
+      try {
+        var u = new global.SpeechSynthesisUtterance(text);
+        u.lang = ac.lang; u.rate = opts.rate || (CFG().listen && CFG().listen.rate) || ac.rate;
+        var v = voiceFor(ac.lang); if (v) u.voice = v;
+        u.onend = function () { fin(true); };
+        u.onerror = function () { fin(false); };
+        tm = setTimeout(function () { fin(false); }, 4000 + text.length * 120);
+        global.speechSynthesis.speak(u);
+      } catch (e) { fin(false); }
+    });
+  };
   A.available = function (w) { var ac = CFG().audio; return !!((w.audio && ac.mode !== 'tts') || (A.ttsOk() && ac.mode !== 'mp3')); };
 
   /* ============================================================
@@ -524,6 +570,19 @@
     if (!r.levels[key]) r.levels[key] = { attempts: 0, passed: false, bestAcc: 0, scopes: {}, doneAt: null };
     return r.levels[key];
   };
+  // Học sinh chọn LÀM LẠI một cấp: xoá kết quả của cấp đó (thống kê từng từ và lịch sử trên Sheet vẫn giữ).
+  // scope = 'core'|'topic'|'both' cho cấp có phạm vi; types = các loại từ có trong bộ này.
+  S.resetLevel = function (rid, key, scope, types) {
+    var r = S.run(rid), lv = r.levels[key];
+    r.redos = r.redos || {}; r.redos[key] = (r.redos[key] || 0) + 1;
+    if (!lv) { S.save(); return r.redos[key]; }
+    var sc = lv.scopes || {};
+    if (scope && scope !== 'both' && sc.both) { (types || []).forEach(function (t) { sc[t] = true; }); delete sc.both; }
+    if (!scope || scope === 'both') sc = {}; else delete sc[scope];
+    lv.scopes = sc; lv.passed = false; lv.valve = false; lv.attempts = 0; lv.bestAcc = 0; lv.doneAt = null;
+    S.save(); return r.redos[key];
+  };
+  S.redoCount = function (rid, key) { var r = S.d.runs[rid]; return (r && r.redos && r.redos[key]) || 0; };
   // ghi 1 lượt cho 1 từ ở 1 cấp. first = đây là lượt đầu tiên của lần làm cấp này
   S.recordRound = function (id, levelKey, st) {
     var w = S.word(id), L = w.lv[levelKey] || (w.lv[levelKey] = { tries: 0, wrong: 0, firstTry: null, last: 0 });
