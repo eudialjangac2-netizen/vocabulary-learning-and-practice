@@ -12,7 +12,7 @@ window.VOCAB.CONFIG = {
   /* ---- Ghi kết quả sang Google Sheet RIÊNG (trang "Từ vựng") ----
      Dán địa chỉ /exec của Apps Script (file vocab-apps-script.gs) vào đây.
      Để trống '' = chưa ghi Sheet (chỉ lưu trên máy học sinh). */
-  webhookUrl: 'https://script.google.com/macros/s/AKfycbxyScAU_fSRMa8AFbYfK8a4ua5SOzd4Mke9as2uD0q2gCksuO526mHCCGp8A4cYYFFl/exec',
+  webhookUrl: '',
 
   /* ---- Nguồn dữ liệu ---- */
   data: {
@@ -31,7 +31,7 @@ window.VOCAB.CONFIG = {
   readingUrl: '',
 
   /* ---- Mức đạt từng cấp (0.8 = 80%; đặc tả: 80–90%) ---- */
-  passRate: { fc: 0.8, rec1: 0.8, rec2: 0.8, cmp1: 0.8, cmp2: 0.8,
+  passRate: { fc: 0.8, rec1: 0.8, rec1b: 0.8, rec2: 0.8, cmp1: 0.8, cmp2: 0.8,
               app1: 0.8, app2: 0.8, app3: 0.8, app4: 0.8, rev: 1 },
 
   /* ---- Khóa tuần tự giữa các cấp (giáo viên luôn được mở) ----
@@ -42,7 +42,7 @@ window.VOCAB.CONFIG = {
   flashcard: {
     batchMin: 8, batchMax: 10,                   // 8–10 từ mỗi lượt
     audioPlays: 3,                               // nghe đủ 3 lần ở lần học đầu
-    faceOrder: ['word', 'en', 'vi']              // mặc định: từ, nghĩa Anh, nghĩa Việt
+    back: 'both'                                 // mặt nghĩa: 'both' = nghĩa Anh + Việt · 'en' = chỉ nghĩa Anh (học sinh đổi được ngay trên thẻ)
   },
   matching: { pairsOnScreen: 5 },                // ghép từ–nghĩa cuốn chiếu: luôn 5 cặp
 
@@ -69,6 +69,9 @@ window.VOCAB.CONFIG = {
      mode 'auto': có file mp3 (trường audio trong bảng từ) thì dùng mp3, không có thì dùng giọng đọc của trình duyệt.
      'mp3': chỉ mp3.  'tts': luôn dùng giọng trình duyệt. */
   audio: { mode: 'auto', basePath: 'audio/vocab/', lang: 'en-GB', rate: 0.9, dictationRate: 0.8 },
+
+  /* ---- Nhận biết 1 mức 2 (nghe cả bài, chọn từ) ---- */
+  listen: { rate: 0.9, failLimit: 2 },             // failLimit: số lần máy không phát được tiếng thì chuyển sang chế độ không âm thanh
 
   /* ---- Nhịp giao diện (mili-giây) ---- */
   ui: { advanceMs: 800, audioGapMs: 450 },
