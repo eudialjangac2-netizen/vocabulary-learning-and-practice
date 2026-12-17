@@ -12,7 +12,7 @@ window.VOCAB.CONFIG = {
   /* ---- Ghi kết quả sang Google Sheet RIÊNG (trang "Từ vựng") ----
      Dán địa chỉ /exec của Apps Script (file vocab-apps-script.gs) vào đây.
      Để trống '' = chưa ghi Sheet (chỉ lưu trên máy học sinh). */
-  webhookUrl: '',
+  webhookUrl: 'https://script.google.com/macros/s/AKfycbxyScAU_fSRMa8AFbYfK8a4ua5SOzd4Mke9as2uD0q2gCksuO526mHCCGp8A4cYYFFl/exec',
 
   /* ---- Nguồn dữ liệu ---- */
   data: {
