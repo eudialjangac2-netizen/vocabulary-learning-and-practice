@@ -1,0 +1,49 @@
+{
+ "_ghi_chu": "DỮ LIỆU MẪU do Claude tự soạn để thử hệ thống (không phải bài Cambridge). Thay bằng bài đọc thật của chị khi đưa vào dùng.",
+ "readings": [
+  {
+   "id": "demo-urban-nature",
+   "title": "Green Cities (mẫu)",
+   "book": "Bài mẫu",
+   "topic": "Environment",
+   "theme": "spring",
+   "text": [
+    "More than half of the world's population now lives in cities, and this figure is expected to rise. Rapid urban growth brings serious problems, such as air pollution, noise and a lack of open space. Many city planners believe that parks and gardens can help to reduce these problems. Trees absorb harmful gases and provide shade during hot summers, while green areas give residents a place to relax.",
+    "Research suggests that contact with nature has a positive effect on mental health. In one study, people who walked in a park for thirty minutes reported lower stress levels than those who walked along a busy road. Studies also show that green spaces have reduced noise levels in several districts. As a result, some cities have started to convert unused land into community gardens. These projects encourage neighbours to cooperate and share skills, and local councils have encouraged residents to join them.",
+    "However, creating green space is not always easy. Land in the centre of a city is expensive, and developers often prefer to build offices or flats. To overcome this obstacle, some planners have introduced rooftop gardens, which make use of existing buildings rather than new land."
+   ],
+   "apply": [
+    {
+     "title": "The car park garden",
+     "text": "Last year, the town council decided to [[convert@convert]] an empty car park into a small garden. The aim was to [[reduce@reduce]] the heat in the city centre and to [[encourage@encourage]] families to spend more time outdoors. At first, money was the main [[obstacle@obstacle]] to the plan."
+    },
+    {
+     "title": "Neighbours at work",
+     "text": "Then local shops agreed to [[cooperate@cooperate]] with the council and paid for the trees and benches. Many people now say the garden has had a lasting [[effect@effect]] on how friendly the street feels. With this support, the council hopes to [[overcome@overcome]] the shortage of play areas in other districts."
+    }
+   ]
+  },
+  {
+   "id": "demo-sleep-memory",
+   "title": "Sleep and Memory (mẫu)",
+   "book": "Bài mẫu",
+   "topic": "Health",
+   "theme": "summer",
+   "text": [
+    "Many students believe that staying up late to study is a good way to prepare for an exam. Scientists, however, have found that this habit can seriously affect how well the brain stores information. During sleep, the brain sorts the events of the day and moves important facts into long-term memory. A significant lack of sleep therefore makes it harder to recall what we have learned.",
+    "One experiment compared two groups of teenagers. The first group slept for eight hours before a test, while the second group stayed awake all night. The rested students remembered far more words. Researchers also noted that even a short nap of twenty minutes can improve alertness in the afternoon.",
+    "Experts advise schools to start lessons later in the morning, as this would reduce tiredness and encourage students to concentrate. At home, teenagers should avoid screens before bed to ensure that they fall asleep quickly. A regular routine has a positive effect on both mood and performance."
+   ],
+   "apply": [
+    {
+     "title": "A later start",
+     "text": "A secondary school in the north recently [[compared@compare]] the results of two groups of students: one started lessons at 8 a.m., the other at 9 a.m. The later start produced a [[significant@significant]] improvement in test scores. Teachers believe that extra rest can [[affect@affect]] a student's mood as well as their grades."
+    },
+    {
+     "title": "A quiet room",
+     "text": "To [[reduce@reduce]] stress before exams, the school now offers a quiet room. Staff [[encourage@encourage]] students to take short breaks, and they [[ensure@ensure]] that the room is open at lunchtime. Parents have noticed a clear [[effect@effect]] on how calm their children feel at home."
+    }
+   ]
+  }
+ ]
+}
