@@ -1,0 +1,544 @@
+{
+ "_ghi_chu": "Bảng từ = nguồn dữ liệu DUY NHẤT. Mỗi từ nhập một lần. Dữ liệu mẫu.",
+ "words": [
+  {
+   "id": "reduce",
+   "word": "reduce",
+   "ipa": "/rɪˈdjuːs/",
+   "pos": "v",
+   "type": "core",
+   "en": "to make something smaller or less in size, amount or level",
+   "vi": "giảm, làm giảm",
+   "exNew": "The company plans to [[reduce]] the amount of plastic it uses.",
+   "synonyms": [
+    "cut down",
+    "decrease"
+   ],
+   "distractors": [
+    "increase",
+    "remove",
+    "produce"
+   ],
+   "family": [
+    "reduction (n)",
+    "reduced (adj)"
+   ],
+   "readings": [
+    "demo-urban-nature",
+    "demo-sleep-memory"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "effect",
+   "word": "effect",
+   "ipa": "/ɪˈfekt/",
+   "pos": "n",
+   "type": "core",
+   "en": "a change that is caused by something",
+   "vi": "tác động, ảnh hưởng, hiệu quả",
+   "exReading": {
+    "demo-urban-nature": "Research suggests that contact with nature has a positive effect on mental health.",
+    "demo-sleep-memory": "A regular routine has a positive effect on both mood and performance."
+   },
+   "exNew": "Too much screen time can have a harmful [[effect]] on children's eyes.",
+   "synonyms": [
+    "result",
+    "impact"
+   ],
+   "distractors": [
+    "reason",
+    "answer",
+    "habit"
+   ],
+   "family": [
+    "effective (adj)"
+   ],
+   "readings": [
+    "demo-urban-nature",
+    "demo-sleep-memory"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "encourage",
+   "word": "encourage",
+   "ipa": "/ɪnˈkʌrɪdʒ/",
+   "pos": "v",
+   "type": "core",
+   "en": "to give someone support or hope so that they do something",
+   "vi": "khuyến khích, động viên",
+   "exNew": "Her teacher [[encouraged]] her to enter the speaking contest.",
+   "synonyms": [
+    "motivate",
+    "support"
+   ],
+   "distractors": [
+    "warn",
+    "prevent",
+    "ignore"
+   ],
+   "family": [
+    "encouragement (n)",
+    "encouraging (adj)"
+   ],
+   "readings": [
+    "demo-urban-nature",
+    "demo-sleep-memory"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "convert",
+   "word": "convert",
+   "ipa": "/kənˈvɜːt/",
+   "pos": "v",
+   "type": "core",
+   "en": "to change something into a different form or use",
+   "vi": "chuyển đổi, biến đổi",
+   "exNew": "The old factory was [[converted]] into a shopping centre.",
+   "synonyms": [
+    "change",
+    "transform"
+   ],
+   "distractors": [
+    "divide",
+    "deliver",
+    "repair"
+   ],
+   "family": [
+    "conversion (n)"
+   ],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "cooperate",
+   "word": "cooperate",
+   "ipa": "/kəʊˈɒpəreɪt/",
+   "pos": "v",
+   "type": "core",
+   "en": "to work together with other people to achieve something",
+   "vi": "hợp tác",
+   "exNew": "Neighbours must [[cooperate]] if they want to keep the street clean.",
+   "synonyms": [
+    "work together",
+    "collaborate"
+   ],
+   "distractors": [
+    "compete",
+    "argue",
+    "complain"
+   ],
+   "family": [
+    "cooperation (n)",
+    "cooperative (adj)"
+   ],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "general",
+   "variants": [
+    "co-operate"
+   ]
+  },
+  {
+   "id": "overcome",
+   "word": "overcome",
+   "ipa": "/ˌəʊvəˈkʌm/",
+   "pos": "v",
+   "type": "core",
+   "en": "to deal with a problem and succeed in controlling it",
+   "vi": "vượt qua, khắc phục",
+   "exNew": "She worked hard to [[overcome]] her fear of speaking in public.",
+   "synonyms": [
+    "beat",
+    "get over"
+   ],
+   "distractors": [
+    "borrow",
+    "spread",
+    "describe"
+   ],
+   "family": [],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "general",
+   "forms": {
+    "s": "overcomes",
+    "ed": "overcame",
+    "ing": "overcoming"
+   }
+  },
+  {
+   "id": "obstacle",
+   "word": "obstacle",
+   "ipa": "/ˈɒbstəkl/",
+   "pos": "n",
+   "type": "core",
+   "en": "something that blocks your way or makes it difficult to do something",
+   "vi": "trở ngại, chướng ngại",
+   "exNew": "Lack of money was the biggest [[obstacle]] to opening the shop.",
+   "synonyms": [
+    "barrier",
+    "difficulty"
+   ],
+   "distractors": [
+    "benefit",
+    "result",
+    "supply"
+   ],
+   "family": [],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "affect",
+   "word": "affect",
+   "ipa": "/əˈfekt/",
+   "pos": "v",
+   "type": "core",
+   "en": "to have an influence on someone or something",
+   "vi": "ảnh hưởng đến",
+   "exNew": "Bad weather can [[affect]] the number of visitors to the park.",
+   "synonyms": [
+    "influence",
+    "have an effect on"
+   ],
+   "distractors": [
+    "include",
+    "avoid",
+    "order"
+   ],
+   "family": [
+    "affected (adj)"
+   ],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "significant",
+   "word": "significant",
+   "ipa": "/sɪɡˈnɪfɪkənt/",
+   "pos": "adj",
+   "type": "core",
+   "en": "large or important enough to be noticed or to have an effect",
+   "vi": "đáng kể, quan trọng",
+   "exNew": "There has been a [[significant]] increase in the price of fuel.",
+   "synonyms": [
+    "considerable",
+    "major"
+   ],
+   "distractors": [
+    "famous",
+    "careful",
+    "private"
+   ],
+   "family": [
+    "significantly (adv)",
+    "significance (n)"
+   ],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "compare",
+   "word": "compare",
+   "ipa": "/kəmˈpeə/",
+   "pos": "v",
+   "type": "core",
+   "en": "to look at two or more things to see how they are different or similar",
+   "vi": "so sánh",
+   "exNew": "It is useful to [[compare]] prices before you buy a phone.",
+   "synonyms": [
+    "contrast",
+    "weigh up"
+   ],
+   "distractors": [
+    "repair",
+    "hide",
+    "mention"
+   ],
+   "family": [
+    "comparison (n)",
+    "comparative (adj)"
+   ],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "ensure",
+   "word": "ensure",
+   "ipa": "/ɪnˈʃɔː/",
+   "pos": "v",
+   "type": "core",
+   "en": "to make certain that something happens or is true",
+   "vi": "đảm bảo",
+   "exNew": "Please [[ensure]] that all the windows are closed before you leave.",
+   "synonyms": [
+    "make sure",
+    "guarantee"
+   ],
+   "distractors": [
+    "enjoy",
+    "finish",
+    "refuse"
+   ],
+   "family": [],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "general"
+  },
+  {
+   "id": "urban",
+   "word": "urban",
+   "ipa": "/ˈɜːbən/",
+   "pos": "adj",
+   "type": "topic",
+   "en": "connected with a town or city",
+   "vi": "thuộc đô thị, thành thị",
+   "synonyms": [
+    "city"
+   ],
+   "distractors": [
+    "rural",
+    "coastal",
+    "ancient"
+   ],
+   "family": [],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "environment"
+  },
+  {
+   "id": "pollution",
+   "word": "pollution",
+   "ipa": "/pəˈluːʃn/",
+   "pos": "n",
+   "type": "topic",
+   "en": "dirty or harmful substances in the air, water or land",
+   "vi": "ô nhiễm",
+   "synonyms": [],
+   "distractors": [
+    "production",
+    "protection",
+    "population"
+   ],
+   "family": [
+    "pollute (v)",
+    "polluted (adj)"
+   ],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "environment"
+  },
+  {
+   "id": "absorb",
+   "word": "absorb",
+   "ipa": "/əbˈzɔːb/",
+   "pos": "v",
+   "type": "topic",
+   "en": "to take in a liquid, gas or energy",
+   "vi": "hấp thụ, hút",
+   "synonyms": [
+    "take in"
+   ],
+   "distractors": [
+    "produce",
+    "release",
+    "carry"
+   ],
+   "family": [
+    "absorption (n)"
+   ],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "environment"
+  },
+  {
+   "id": "shade",
+   "word": "shade",
+   "ipa": "/ʃeɪd/",
+   "pos": "n",
+   "type": "topic",
+   "en": "an area that is cooler because sunlight does not reach it",
+   "vi": "bóng râm, bóng mát",
+   "synonyms": [],
+   "distractors": [
+    "shape",
+    "shore",
+    "shell"
+   ],
+   "family": [],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "environment"
+  },
+  {
+   "id": "resident",
+   "word": "resident",
+   "ipa": "/ˈrezɪdənt/",
+   "pos": "n",
+   "type": "topic",
+   "en": "a person who lives in a particular place",
+   "vi": "cư dân",
+   "synonyms": [
+    "inhabitant"
+   ],
+   "distractors": [
+    "visitor",
+    "tourist",
+    "customer"
+   ],
+   "family": [
+    "residential (adj)"
+   ],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "environment"
+  },
+  {
+   "id": "rooftop",
+   "word": "rooftop",
+   "ipa": "/ˈruːftɒp/",
+   "pos": "n",
+   "type": "topic",
+   "en": "the outside surface of the roof of a building",
+   "vi": "mái nhà, sân thượng",
+   "synonyms": [],
+   "distractors": [
+    "balcony",
+    "basement",
+    "bridge"
+   ],
+   "family": [],
+   "readings": [
+    "demo-urban-nature"
+   ],
+   "topic": "environment"
+  },
+  {
+   "id": "brain",
+   "word": "brain",
+   "ipa": "/breɪn/",
+   "pos": "n",
+   "type": "topic",
+   "en": "the organ inside your head that controls your body and thoughts",
+   "vi": "bộ não",
+   "synonyms": [],
+   "distractors": [
+    "bone",
+    "heart",
+    "muscle"
+   ],
+   "family": [],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "health"
+  },
+  {
+   "id": "memory",
+   "word": "memory",
+   "ipa": "/ˈmeməri/",
+   "pos": "n",
+   "type": "topic",
+   "en": "the ability to remember things; something that you remember",
+   "vi": "trí nhớ, ký ức",
+   "synonyms": [],
+   "distractors": [
+    "message",
+    "machine",
+    "mystery"
+   ],
+   "family": [],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "health"
+  },
+  {
+   "id": "nap",
+   "word": "nap",
+   "ipa": "/næp/",
+   "pos": "n",
+   "type": "topic",
+   "en": "a short sleep during the day",
+   "vi": "giấc ngủ ngắn",
+   "synonyms": [
+    "short sleep"
+   ],
+   "distractors": [
+    "map",
+    "nest",
+    "dream"
+   ],
+   "family": [],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "health"
+  },
+  {
+   "id": "alertness",
+   "word": "alertness",
+   "ipa": "/əˈlɜːtnəs/",
+   "pos": "n",
+   "type": "topic",
+   "en": "the state of being awake, quick to notice and ready to act",
+   "vi": "sự tỉnh táo",
+   "synonyms": [],
+   "distractors": [
+    "laziness",
+    "kindness",
+    "tiredness"
+   ],
+   "family": [
+    "alert (adj)"
+   ],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "health"
+  },
+  {
+   "id": "routine",
+   "word": "routine",
+   "ipa": "/ruːˈtiːn/",
+   "pos": "n",
+   "type": "topic",
+   "en": "the usual way of doing things, repeated regularly",
+   "vi": "thói quen, lịch trình cố định",
+   "synonyms": [
+    "habit"
+   ],
+   "distractors": [
+    "recipe",
+    "reason",
+    "region"
+   ],
+   "family": [],
+   "readings": [
+    "demo-sleep-memory"
+   ],
+   "topic": "health"
+  }
+ ]
+}
