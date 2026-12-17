@@ -1,0 +1,651 @@
+/* ============================================================
+   vocab-core.js — Lõi: tiện ích, dữ liệu, tiến độ, ghi Sheet, âm thanh
+   Không chứa giao diện từng hoạt động (xem vocab-activities.js)
+   ============================================================ */
+(function (global) {
+  'use strict';
+  var V = global.VOCAB = global.VOCAB || {};
+  var CFG = function () { return V.CONFIG; };
+  var U = V.U = {};
+
+  /* ---------------- DOM ---------------- */
+  U.el = function (tag, attrs, children) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k === 'html') e.innerHTML = v;
+      else if (k === 'style') e.style.cssText = v;
+      else if (k === 'data') Object.keys(v).forEach(function (d) { e.dataset[d] = v[d]; });
+      else if (k.slice(0, 2) === 'on' && typeof v === 'function') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    });
+    (children || []).forEach(function (c) {
+      if (c == null || c === false) return;
+      e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return e;
+  };
+  U.$ = function (s, r) { return (r || document).querySelector(s); };
+  U.$$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  U.esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  U.sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  U.uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
+
+  /* ---------------- ngẫu nhiên (có thể gieo hạt khi kiểm thử: ?seed=1) ---------------- */
+  var seed = null;
+  (function () {
+    var m = /[?&]seed=(\d+)/.exec(location.search || '');
+    if (m) seed = parseInt(m[1], 10) || 1;
+  })();
+  U.rand = function () {
+    if (seed == null) return Math.random();
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  U.shuffle = function (arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(U.rand() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  };
+  U.uniq = function (arr) { return arr.filter(function (x, i) { return arr.indexOf(x) === i; }); };
+
+  /* ---------------- thời gian (múi giờ VN) ---------------- */
+  U.fmtVN = function (ts) {
+    var p = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    }).format(new Date(ts));
+    return p.replace(',', '');
+  };
+  U.fmtDay = function (ts) {
+    return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' }).format(new Date(ts));
+  };
+  var DAY = 86400000;
+  U.DAY = DAY;
+
+  /* ---------------- chuỗi ---------------- */
+  U.stripAccents = function (s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D'); };
+  U.norm = function (s) { return U.stripAccents(s).toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(); };
+  U.lev = function (a, b) {
+    var m = a.length, n = b.length, i, j;
+    if (!m) return n; if (!n) return m;
+    var prev = [], cur = [];
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur = [i];
+      for (j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[n];
+  };
+  U.escRe = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+
+  /* ---------------- dạng từ (đuôi -s / -ed / -ing) ---------------- */
+  var CVC = /^[^aeiou]*[aeiou][^aeiouwxy]$/;
+  function inflect1(w, kind) {
+    if (kind === 's') {
+      if (/(s|x|z|ch|sh)$/.test(w)) return w + 'es';
+      if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ies';
+      return w + 's';
+    }
+    if (kind === 'ed') {
+      if (/e$/.test(w)) return w + 'd';
+      if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ied';
+      if (CVC.test(w)) return w + w.slice(-1) + 'ed';
+      return w + 'ed';
+    }
+    if (kind === 'ing') {
+      if (/ie$/.test(w)) return w.slice(0, -2) + 'ying';
+      if (/[^e]e$/.test(w)) return w.slice(0, -1) + 'ing';
+      if (CVC.test(w)) return w + w.slice(-1) + 'ing';
+      return w + 'ing';
+    }
+    return w;
+  }
+  U.posKey = function (pos) {
+    var p = U.norm(pos || '');
+    if (/^(n|noun)/.test(p)) return 'n';
+    if (/^(v|verb|phrasal)/.test(p)) return 'v';
+    if (/^(adj)/.test(p)) return 'adj';
+    if (/^(adv)/.test(p)) return 'adv';
+    return p || 'x';
+  };
+  // dạng của một từ/cụm: {base, s, ed, ing}
+  U.formsOf = function (w, kind) {
+    var base = w.word.toLowerCase();
+    var o = w.forms || {};
+    if (kind === 'base' || !kind) return base;
+    if (o[kind]) return o[kind];
+    var pk = U.posKey(w.pos);
+    var toks = base.split(' ');
+    if (pk === 'v') { toks[0] = inflect1(toks[0], kind); return toks.join(' '); }
+    if (pk === 'n' && kind === 's') { toks[toks.length - 1] = inflect1(toks[toks.length - 1], 's'); return toks.join(' '); }
+    return base;
+  };
+  // áp dạng (slot) của đáp án sang một từ khác (dùng làm đáp án nhiễu)
+  U.formLike = function (slot, wordLike) {
+    // wordLike: {word,pos,forms}
+    if (!slot || slot === 'base') return wordLike.word.toLowerCase();
+    return U.formsOf(wordLike, slot);
+  };
+  // đáp án đang ở dạng nào của từ? 'base' | 's' | 'ed' | 'ing' | null (dạng khác họ từ)
+  U.slotOf = function (answer, w) {
+    var a = answer.toLowerCase();
+    if (a === w.word.toLowerCase()) return 'base';
+    var ks = ['s', 'ed', 'ing'];
+    for (var i = 0; i < ks.length; i++) if (U.formsOf(w, ks[i]) === a) return ks[i];
+    if (w.forms) for (var k in w.forms) if (String(w.forms[k]).toLowerCase() === a) return k;
+    return null;
+  };
+
+  /* ---------------- chính tả Anh / Mỹ ---------------- */
+  var UKUS = [
+    ['colour', 'color'], ['favour', 'favor'], ['flavour', 'flavor'], ['behaviour', 'behavior'], ['neighbour', 'neighbor'],
+    ['honour', 'honor'], ['labour', 'labor'], ['harbour', 'harbor'], ['humour', 'humor'], ['rumour', 'rumor'], ['vapour', 'vapor'],
+    ['armour', 'armor'], ['odour', 'odor'], ['endeavour', 'endeavor'], ['savour', 'savor'], ['rigour', 'rigor'], ['vigour', 'vigor'],
+    ['centre', 'center'], ['metre', 'meter'], ['theatre', 'theater'], ['fibre', 'fiber'], ['litre', 'liter'], ['calibre', 'caliber'],
+    ['defence', 'defense'], ['offence', 'offense'], ['pretence', 'pretense'], ['licence', 'license'],
+    ['catalogue', 'catalog'], ['dialogue', 'dialog'], ['analogue', 'analog'], ['programme', 'program'],
+    ['grey', 'gray'], ['tyre', 'tire'], ['kerb', 'curb'], ['cheque', 'check'], ['plough', 'plow'], ['aluminium', 'aluminum'],
+    ['travelled', 'traveled'], ['travelling', 'traveling'], ['traveller', 'traveler'], ['cancelled', 'canceled'], ['cancelling', 'canceling'],
+    ['labelled', 'labeled'], ['labelling', 'labeling'], ['modelled', 'modeled'], ['modelling', 'modeling'],
+    ['levelled', 'leveled'], ['levelling', 'leveling'], ['signalled', 'signaled'], ['signalling', 'signaling'], ['fuelled', 'fueled'], ['fuelling', 'fueling'],
+    ['learnt', 'learned'], ['spelt', 'spelled'], ['burnt', 'burned'], ['dreamt', 'dreamed'], ['spoilt', 'spoiled'], ['smelt', 'smelled'], ['leapt', 'leaped'],
+    ['judgement', 'judgment'], ['ageing', 'aging'], ['acknowledgement', 'acknowledgment'], ['whilst', 'while'], ['amongst', 'among'],
+    ['towards', 'toward'], ['afterwards', 'afterward'], ['enquire', 'inquire'], ['enquiry', 'inquiry'], ['fulfil', 'fulfill'], ['skilful', 'skillful'],
+    ['enrol', 'enroll'], ['instalment', 'installment'], ['cosy', 'cozy'], ['sceptical', 'skeptical'], ['mould', 'mold'], ['moustache', 'mustache'],
+    ['pyjamas', 'pajamas'], ['artefact', 'artifact'], ['doughnut', 'donut'], ['draught', 'draft'], ['sulphur', 'sulfur'], ['manoeuvre', 'maneuver'],
+    ['mum', 'mom'], ['practise', 'practice'], ['wellbeing', 'well-being']
+  ];
+  // các từ đuôi -ise KHÔNG có dạng -ize (advise, exercise, surprise...)
+  var NOT_IZE_STEMS = ['advis', 'exercis', 'promis', 'surpris', 'revis', 'supervis', 'compromis', 'otherwis', 'precis', 'ris', 'wis', 'nois',
+    'rais', 'prais', 'aris', 'enterpris', 'disguis', 'franchis', 'expertis', 'premis', 'compris', 'devis', 'improvis', 'televis', 'concis',
+    'merchandis', 'paradis', 'treatis', 'likewis', 'clockwis'];
+  function notIze(s) {
+    var stem = s.replace(/(ations?|ers?|ing|ed|es|e)$/, '');
+    return NOT_IZE_STEMS.indexOf(stem) >= 0;
+  }
+  U.spellAlts = function (s) {
+    var out = [], i;
+    for (i = 0; i < UKUS.length; i++) {
+      var uk = UKUS[i][0], us = UKUS[i][1];
+      if (s.indexOf(uk) === 0) out.push(us + s.slice(uk.length));
+      if (s.indexOf(us) === 0) out.push(uk + s.slice(us.length));
+    }
+    // -ise/-ize, -isation/-ization, -yse/-yze
+    if (/(is|iz)(e|ed|es|ing|ation|ations|er|ers)$/.test(s) && s.length > 6 && !notIze(s)) {
+      out.push(s.replace(/is(e|ed|es|ing|ation|ations|er|ers)$/, 'iz$1'));
+      out.push(s.replace(/iz(e|ed|es|ing|ation|ations|er|ers)$/, 'is$1'));
+    }
+    if (/y(s|z)(e|ed|es|ing)$/.test(s) && /(analy|paraly|catalys)/.test(s)) {
+      out.push(s.replace(/ys(e|ed|es|ing)$/, 'yz$1')); out.push(s.replace(/yz(e|ed|es|ing)$/, 'ys$1'));
+    }
+    return U.uniq(out).filter(function (x) { return x !== s; });
+  };
+  U.cleanAns = function (s) {
+    return U.stripAccents(String(s)).toLowerCase().replace(/[’‘`]/g, "'").replace(/-/g, '').replace(/[.,;:!?"]+$/g, '').replace(/\s+/g, ' ').trim();
+  };
+  // đối chiếu đáp án gõ vào: 'ok' | 'near' (sai 1 chữ cái) | 'form' (đúng từ, sai dạng) | 'bad'
+  U.checkAnswer = function (input, expected, w, extra) {
+    var a = U.cleanAns(input), e = U.cleanAns(expected);
+    if (!a) return 'bad';
+    var acc = [e].concat(U.spellAlts(e));
+    (extra || []).forEach(function (x) { acc.push(U.cleanAns(x)); });
+    if (w && w.variants) {
+      var b = U.cleanAns(w.word);
+      w.variants.forEach(function (v) { if (e.indexOf(b) === 0) { var vv = U.cleanAns(v); acc.push(vv + e.slice(b.length)); acc.push(vv); } });
+    }
+    if (acc.indexOf(a) >= 0) return 'ok';
+    if (w) {
+      var all = U.allForms(w).map(U.cleanAns);
+      if (all.indexOf(a) >= 0) return 'form';
+    }
+    if (CFG().nearMiss && e.length >= 3) {
+      for (var i = 0; i < acc.length; i++) if (U.lev(a, acc[i]) === 1) return 'near';
+    }
+    return 'bad';
+  };
+
+  /* ---------------- tất cả dạng của từ (để dò trong bài, nhận dạng biến đổi) ---------------- */
+  U.allForms = function (w) {
+    if (w._all) return w._all;
+    var set = [w.word.toLowerCase()];
+    ['s', 'ed', 'ing'].forEach(function (k) { set.push(U.formsOf(w, k)); });
+    if (w.forms) Object.keys(w.forms).forEach(function (k) { set.push(String(w.forms[k]).toLowerCase()); });
+    (w.family || []).forEach(function (f) { set.push(String(f).replace(/\s*\(.*\)\s*$/, '').toLowerCase().trim()); });
+    (w.variants || []).forEach(function (v) { set.push(String(v).toLowerCase()); });
+    set = set.concat(U.spellAlts(w.word.toLowerCase()));
+    w._all = U.uniq(set.filter(Boolean));
+    return w._all;
+  };
+  // tìm các lần xuất hiện của một từ trong đoạn văn → [{start,end,w}]
+  U.findMatches = function (text, w) {
+    var alts = U.allForms(w).slice().sort(function (a, b) { return b.length - a.length; })
+      .map(function (a) { return U.escRe(a).replace(/ /g, '\\s+'); });
+    var re = new RegExp('(^|[^A-Za-z])(' + alts.join('|') + ')(?![A-Za-z])', 'gi');
+    var out = [], m;
+    while ((m = re.exec(text))) {
+      var st = m.index + m[1].length, en = st + m[2].length;
+      out.push({ start: st, end: en, w: w });
+      re.lastIndex = en;
+    }
+    return out;
+  };
+  // tất cả hit của nhiều từ trong một đoạn, bỏ chồng lấn (cụm dài ưu tiên)
+  U.paragraphHits = function (text, words) {
+    var all = [];
+    words.forEach(function (w) { all = all.concat(U.findMatches(text, w)); });
+    all.sort(function (a, b) { return a.start - b.start || (b.end - b.start) - (a.end - a.start); });
+    var res = [], lastEnd = -1;
+    all.forEach(function (h) { if (h.start >= lastEnd) { res.push(h); lastEnd = h.end; } });
+    return res;
+  };
+  U.sentences = function (text) {
+    return (text.match(/[^.!?]+[.!?]+["”’']?\s*|[^.!?]+$/g) || []).map(function (s) { return s.trim(); }).filter(Boolean);
+  };
+
+  /* ---------------- tách đoạn có chỗ trống [[dạng]] hoặc [[dạng@từ]] ---------------- */
+  U.parseGaps = function (text, defaultWid) {
+    var segs = [], re = /\[\[([^\]]+)\]\]/g, last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) segs.push({ t: 'text', s: text.slice(last, m.index) });
+      var body = m[1], wid = defaultWid, accept = [];
+      var at = body.indexOf('@');
+      if (at >= 0) { wid = body.slice(at + 1).trim(); body = body.slice(0, at); }
+      var parts = body.split('|').map(function (x) { return x.trim(); });
+      segs.push({ t: 'blank', form: parts[0], accept: parts.slice(1), wid: wid });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) segs.push({ t: 'text', s: text.slice(last) });
+    return segs;
+  };
+
+  /* ============================================================
+     DỮ LIỆU
+     ============================================================ */
+  var D = V.Data = { words: [], byId: {}, readings: [], readingsById: {}, warnings: [] };
+
+  function parseCSV(text) {
+    text = text.replace(/^﻿/, '');
+    var rows = [], row = [], cur = '', q = false, i, c;
+    for (i = 0; i < text.length; i++) {
+      c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cur); cur = ''; rows.push(row); row = [];
+      } else cur += c;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); });
+  }
+  D.parseCSV = parseCSV;
+  var HEADER_MAP = {
+    'word': 'word', 'tu': 'word', 'ipa': 'ipa', 'phien am': 'ipa', 'pos': 'pos', 'loai tu': 'pos', 'type': 'type', 'loai': 'type',
+    'en': 'en', 'nghia tieng anh': 'en', 'vi': 'vi', 'nghia tieng viet': 'vi',
+    'ex_reading': 'exReading', 'cau vi du trong bai': 'exReading', 'cau vi du bai doc': 'exReading',
+    'ex_new': 'exNew', 'cau vi du moi': 'exNew', 'synonyms': 'synonyms', 'dong nghia': 'synonyms',
+    'distractors': 'distractors', 'dap an nhieu': 'distractors', 'family': 'family', 'ho tu': 'family',
+    'readings': 'readings', 'bai reading': 'readings', 'bai doc': 'readings', 'topic': 'topic', 'chu de': 'topic',
+    'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id'
+  };
+  var LIST_KEYS = ['synonyms', 'distractors', 'family', 'readings', 'variants'];
+  D.csvToWords = function (text) {
+    var rows = parseCSV(text);
+    if (!rows.length) return [];
+    var heads = rows[0].map(function (h) { return HEADER_MAP[U.norm(h)] || null; });
+    return rows.slice(1).map(function (r) {
+      var o = {};
+      heads.forEach(function (k, i) { if (k && r[i] != null) o[k] = String(r[i]).trim(); });
+      LIST_KEYS.forEach(function (k) { o[k] = o[k] ? o[k].split(';').map(function (x) { return x.trim(); }).filter(Boolean) : []; });
+      if (o.exReading && o.exReading.indexOf('::') >= 0) {
+        var map = {};
+        o.exReading.split('||').forEach(function (p) { var ix = p.indexOf('::'); if (ix > 0) map[p.slice(0, ix).trim()] = p.slice(ix + 2).trim(); });
+        o.exReading = map;
+      }
+      return o;
+    }).filter(function (o) { return o.word; });
+  };
+
+  function normalizeWord(w) {
+    w.word = String(w.word || '').trim();
+    w.id = (w.id || w.word).toLowerCase().replace(/\s+/g, '-');
+    var t = U.norm(w.type || 'core');
+    w.type = /topic/.test(t) ? 'topic' : 'core';
+    w.posKey = U.posKey(w.pos);
+    ['synonyms', 'distractors', 'family', 'readings', 'variants'].forEach(function (k) { if (!Array.isArray(w[k])) w[k] = []; });
+    w.topic = w.topic || 'general';
+    return w;
+  }
+
+  D.load = function () {
+    var c = CFG().data;
+    function getJSON(u) {
+      return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(u + ' → ' + r.status); return r.json(); });
+    }
+    // Nguồn bảng từ: (1) CSV tự chỉ định, (2) trang "Bảng từ" trong Google Sheet qua Apps Script, (3) words.json
+    var sheetUrl = c.wordsCsvUrl || (c.wordsFromSheet && CFG().webhookUrl
+      ? CFG().webhookUrl + (CFG().webhookUrl.indexOf('?') >= 0 ? '&' : '?') + 'action=words&t=' + Date.now() : '');
+    function fromJson() { D.source = 'json'; return getJSON(c.words).then(function (j) { return Array.isArray(j) ? j : j.words; }); }
+    var pW = sheetUrl
+      ? fetch(sheetUrl).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+          .then(function (t) { var ws = D.csvToWords(t); if (!ws.length) throw new Error('trang "Bảng từ" chưa có từ nào'); D.source = 'sheet'; D.sourceNote = ''; return ws; })
+          .catch(function (e) { D.sourceNote = 'Không đọc được Bảng từ trên Google Sheet (' + e.message + ') — đang dùng words.json'; return fromJson(); })
+      : fromJson();
+    return Promise.all([pW, getJSON(c.readings)]).then(function (res) { D.set(res[0], res[1].readings || res[1]); return D; });
+  };
+  D.set = function (words, readings) {
+    D.words = words.map(normalizeWord);
+    D.byId = {}; D.words.forEach(function (w) { D.byId[w.id] = w; });
+    D.readings = readings || [];
+    D.readingsById = {}; D.readings.forEach(function (r) { D.readingsById[r.id] = r; });
+    D.warnings = D.validate(D.words, D.readings);
+  };
+  D.wordsOfReading = function (rid) {
+    return D.words.filter(function (w) { return w.readings.indexOf(rid) >= 0; })
+      .sort(function (a, b) { return (a.type === b.type ? 0 : a.type === 'core' ? -1 : 1); });
+  };
+  D.coreWords = function () { return D.words.filter(function (w) { return w.type === 'core'; }); };
+  D.findByForm = function (str) {
+    var s = str.toLowerCase();
+    for (var i = 0; i < D.words.length; i++) if (U.allForms(D.words[i]).indexOf(s) >= 0) return D.words[i];
+    return null;
+  };
+  // câu ví dụ lấy từ bài đọc (chỉ cho flashcard): nhập tay hoặc tự cắt từ bài
+  D.exampleFor = function (w, readingId) {
+    if (w.exReading) {
+      if (typeof w.exReading === 'string') return w.exReading;
+      if (readingId && w.exReading[readingId]) return w.exReading[readingId];
+    }
+    var rids = readingId ? [readingId] : w.readings;
+    if (!readingId && w.exReading && typeof w.exReading === 'object') {
+      var k = Object.keys(w.exReading)[0]; if (k) return w.exReading[k];
+    }
+    for (var i = 0; i < rids.length; i++) {
+      var r = D.readingsById[rids[i]]; if (!r) continue;
+      var sents = U.sentences((r.text || []).join(' '));
+      for (var j = 0; j < sents.length; j++) if (U.findMatches(sents[j], w).length) return sents[j];
+    }
+    return '';
+  };
+  D.validate = function (words, readings) {
+    var out = [], ids = {};
+    function add(level, id, msg) { out.push({ level: level, id: id, msg: msg }); }
+    var rids = {}; (readings || []).forEach(function (r) { rids[r.id] = r; });
+    words.forEach(function (w) {
+      if (ids[w.id]) add('error', w.id, 'Trùng mã từ'); ids[w.id] = 1;
+      ['ipa', 'pos', 'en', 'vi'].forEach(function (k) { if (!w[k]) add('warn', w.id, 'Thiếu ' + k); });
+      if (w.en && new RegExp('\\b' + U.escRe(w.word) + '\\b', 'i').test(w.en)) add('warn', w.id, 'Nghĩa tiếng Anh có chứa chính từ đó (lộ đáp án ở câu "cho nghĩa chọn từ")');
+      if (w.distractors.length < 3) add('warn', w.id, 'Đáp án nhiễu < 3 (hệ thống sẽ tự bù từ bảng từ)');
+      if (!w.readings.length) add('warn', w.id, 'Chưa gắn bài Reading nào (chỉ xuất hiện trong kho core)');
+      w.readings.forEach(function (rid) { if (!rids[rid]) add('error', w.id, 'Bài Reading "' + rid + '" không có trong readings.json'); });
+      if (w.type === 'core') {
+        if (!w.exNew) add('warn', w.id, 'Từ core chưa có câu ví dụ MỚI (cần cho Vận dụng)');
+        else {
+          var segs = U.parseGaps(w.exNew, w.id), bl = segs.filter(function (s) { return s.t === 'blank'; });
+          if (bl.length !== 1) add('error', w.id, 'Câu ví dụ MỚI phải có đúng 1 chỗ trống dạng [[từ]]');
+          else {
+            var slot = U.slotOf(bl[0].form, w);
+            if (slot == null) add('warn', w.id, 'Dạng "' + bl[0].form + '" khác họ -s/-ed/-ing nên chỉ dùng được ở cloze, không đưa vào trắc nghiệm');
+          }
+        }
+        if (!w.synonyms.length) add('warn', w.id, 'Từ core chưa có từ/cụm đồng nghĩa (cần cho cloze Vận dụng 4)');
+      }
+    });
+    (readings || []).forEach(function (r) {
+      var txt = (r.text || []).join('\n');
+      var ws = words.filter(function (w) { return w.readings.indexOf(r.id) >= 0; });
+      if (!txt) add('warn', r.id, 'Bài đọc chưa có nội dung (text)');
+      ws.forEach(function (w) { if (txt && !U.findMatches(txt, w).length) add('warn', w.id, 'Không tìm thấy trong bài "' + r.id + '" (kể cả dạng biến đổi)'); });
+      (r.apply || []).forEach(function (b, bi) {
+        var segs = U.parseGaps(b.text || '', null);
+        segs.filter(function (s) { return s.t === 'blank'; }).forEach(function (s) {
+          var w = words.filter(function (x) { return x.id === s.wid; })[0];
+          if (!w) add('error', r.id, 'Đoạn vận dụng #' + (bi + 1) + ': chỗ trống [[' + s.form + '@' + s.wid + ']] trỏ tới từ không tồn tại');
+          else if (w.type !== 'core') add('warn', r.id, 'Đoạn vận dụng #' + (bi + 1) + ': "' + w.id + '" là từ topic (topic chỉ luyện đến Thông hiểu)');
+        });
+        (r.text || []).forEach(function (p) {
+          var sn = U.sentences(b.text || '');
+          sn.forEach(function (s) { if (s.length > 40 && p.indexOf(s.replace(/\[\[([^@\]|]+)[^\]]*\]\]/g, '$1')) >= 0) add('error', r.id, 'Đoạn vận dụng #' + (bi + 1) + ' dùng NGUYÊN VĂN câu của bài gốc'); });
+        });
+      });
+      var coreIds = ws.filter(function (w) { return w.type === 'core'; }).map(function (w) { return w.id; });
+      var inApply = {};
+      (r.apply || []).forEach(function (b) { U.parseGaps(b.text || '').forEach(function (s) { if (s.t === 'blank') inApply[s.wid] = 1; }); });
+      if ((r.apply || []).length) coreIds.forEach(function (id) { if (!inApply[id]) add('warn', r.id, 'Từ core "' + id + '" chưa có chỗ trống nào trong các đoạn vận dụng'); });
+      else add('warn', r.id, 'Chưa có đoạn văn vận dụng (apply) — Vận dụng 2–4 sẽ bị bỏ qua cho bài này');
+    });
+    return out;
+  };
+
+  /* ============================================================
+     ÂM THANH
+     ============================================================ */
+  var A = V.Audio = { _tok: 0, _cur: null, failures: 0 };
+  A.ttsOk = function () { return 'speechSynthesis' in global && typeof global.SpeechSynthesisUtterance !== 'undefined'; };
+  A.stop = function () {
+    A._tok++;
+    try { if (A._cur) { A._cur.pause(); A._cur = null; } } catch (e) { /* bỏ qua */ }
+    try { if (A.ttsOk()) global.speechSynthesis.cancel(); } catch (e2) { /* bỏ qua */ }
+  };
+  function voiceFor(lang) {
+    try {
+      var vs = global.speechSynthesis.getVoices() || [], l = lang.toLowerCase(), i;
+      for (i = 0; i < vs.length; i++) if (vs[i].lang && vs[i].lang.toLowerCase().replace('_', '-') === l) return vs[i];
+      for (i = 0; i < vs.length; i++) if (vs[i].lang && vs[i].lang.toLowerCase().indexOf(l.slice(0, 2)) === 0) return vs[i];
+    } catch (e) { /* bỏ qua */ }
+    return null;
+  }
+  // phát 1 lần → Promise<boolean> (true = đã phát xong)
+  A.play = function (w, opts) {
+    opts = opts || {};
+    A.stop();
+    var my = A._tok, ac = CFG().audio;
+    return new Promise(function (resolve) {
+      var done = false, tm;
+      function fin(ok) {
+        if (done) return; done = true; clearTimeout(tm);
+        if (!ok && my === A._tok) A.failures++;      // bị dừng chủ động thì không tính là lỗi thiết bị
+        resolve(ok && my === A._tok);
+      }
+      var useMp3 = w.audio && ac.mode !== 'tts';
+      function viaTTS() {
+        if (!A.ttsOk() || ac.mode === 'mp3') return fin(false);
+        try {
+          var u = new global.SpeechSynthesisUtterance(w.word);
+          u.lang = ac.lang; u.rate = opts.rate || ac.rate;
+          var v = voiceFor(ac.lang); if (v) u.voice = v;
+          u.onend = function () { fin(true); };
+          u.onerror = function () { fin(false); };
+          tm = setTimeout(function () { fin(false); }, 2500 + w.word.length * 400);
+          global.speechSynthesis.speak(u);
+        } catch (e) { fin(false); }
+      }
+      if (useMp3) {
+        var a = new Audio(/^(https?:)?\/\//.test(w.audio) || w.audio.charAt(0) === '/' ? w.audio : ac.basePath + w.audio);
+        A._cur = a;
+        a.onended = function () { fin(true); };
+        a.onerror = function () { if (ac.mode === 'auto') viaTTS(); else fin(false); };
+        tm = setTimeout(function () { fin(false); }, 15000);
+        var p = a.play();
+        if (p && p.catch) p.catch(function () { if (ac.mode === 'auto') viaTTS(); else fin(false); });
+      } else viaTTS();
+    });
+  };
+  A.available = function (w) { var ac = CFG().audio; return !!((w.audio && ac.mode !== 'tts') || (A.ttsOk() && ac.mode !== 'mp3')); };
+
+  /* ============================================================
+     TIẾN ĐỘ (localStorage + tuỳ chọn đồng bộ Sheet)
+     ============================================================ */
+  var S = V.Store = { user: null, d: null, _mem: {}, _t: null };
+  function lsGet(k) { try { return global.localStorage.getItem(k); } catch (e) { return S._mem[k] || null; } }
+  function lsSet(k, v) { try { global.localStorage.setItem(k, v); } catch (e) { S._mem[k] = v; } }
+  U.lsGet = lsGet; U.lsSet = lsSet;
+  S.keyOf = function (u) { return 'vocab.v1.' + U.norm(u.classCode) + '.' + U.norm(u.name) + (u.teacher ? '.T' : ''); };
+  S.init = function (user) {
+    S.user = user;
+    var raw = lsGet(S.keyOf(user));
+    try { S.d = raw ? JSON.parse(raw) : null; } catch (e) { S.d = null; }
+    if (!S.d || S.d.v !== 1) S.d = { v: 1, words: {}, runs: {}, core: { active: null, history: [] }, updated: 0 };
+  };
+  S.save = function () {
+    S.d.updated = Date.now();
+    lsSet(S.keyOf(S.user), JSON.stringify(S.d));
+    if (CFG().syncProgress && CFG().webhookUrl && !S.user.teacher) {
+      clearTimeout(S._t); S._t = setTimeout(S.push, 4000);
+    }
+  };
+  S.reset = function () { S.d = { v: 1, words: {}, runs: {}, core: { active: null, history: [] }, updated: 0 }; S.save(); };
+  S.word = function (id) {
+    var w = S.d.words[id];
+    if (!w) w = S.d.words[id] = { id: id, lv: {}, wrongTotal: 0, unsure: 0, audioHeard: false, firstSeen: Date.now(), lastSeen: Date.now(), rev: null };
+    return w;
+  };
+  S.peek = function (id) { return S.d.words[id] || null; };
+  S.run = function (rid) {
+    var r = S.d.runs[rid];
+    if (!r) r = S.d.runs[rid] = { levels: {}, created: Date.now() };
+    return r;
+  };
+  S.lvl = function (rid, key) {
+    var r = S.run(rid);
+    if (!r.levels[key]) r.levels[key] = { attempts: 0, passed: false, bestAcc: 0, scopes: {}, doneAt: null };
+    return r.levels[key];
+  };
+  // ghi 1 lượt cho 1 từ ở 1 cấp. first = đây là lượt đầu tiên của lần làm cấp này
+  S.recordRound = function (id, levelKey, st) {
+    var w = S.word(id), L = w.lv[levelKey] || (w.lv[levelKey] = { tries: 0, wrong: 0, firstTry: null, last: 0 });
+    L.tries++; L.wrong += st.wrong; L.last = Date.now();
+    if (st.first && L.firstTry == null) L.firstTry = (st.wrong === 0 && st.ok);
+    w.wrongTotal += st.wrong; w.lastSeen = Date.now();
+    if (levelKey !== 'rev' && st.first && (st.wrong > 0 || !st.ok)) S.scheduleReview(id);
+    // từ làm ĐÚNG ngay lần đầu ở cấp thông hiểu cũng vào lịch ôn (bắt đầu ở mốc goodStartStep, vd. 3 ngày)
+    else if ((levelKey === 'cmp1' || levelKey === 'cmp2') && st.first && st.wrong === 0 && st.ok) S.scheduleReview(id, true);
+  };
+  // các mốc ôn (ngày) theo loại từ: core dài hơn topic. Chấp nhận cả dạng mảng cũ.
+  S.intervals = function (id) {
+    var iv = CFG().review.intervalsDays;
+    if (Array.isArray(iv)) return iv;
+    var d = V.Data && V.Data.byId && V.Data.byId[id];
+    return (d && d.type === 'topic' ? iv.topic : iv.core) || iv.core || [1, 3, 7];
+  };
+  // good = true: từ đúng ngay lần đầu (chỉ xếp lịch nếu từ chưa từng có lịch)
+  S.scheduleReview = function (id, good) {
+    var w = S.word(id), iv = S.intervals(id);
+    if (good) {
+      if (w.rev) return;
+      var st = Math.min(CFG().review.goodStartStep == null ? 1 : CFG().review.goodStartStep, iv.length - 1);
+      w.rev = { active: true, step: st, next: Date.now() + iv[st] * DAY, last: null, src: 'good' };
+      return;
+    }
+    if (!w.rev || !w.rev.active) w.rev = { active: true, step: 0, next: Date.now() + iv[0] * DAY, last: null, src: 'wrong' };
+  };
+  S.reviewResult = function (id, ok) {
+    var w = S.word(id), iv = S.intervals(id);
+    if (!w.rev) w.rev = { active: true, step: 0, next: 0, last: null, src: 'wrong' };
+    w.rev.last = Date.now();
+    if (ok) {
+      w.rev.step++;
+      if (w.rev.step >= iv.length) { w.rev.active = false; w.rev.next = null; }
+      else { w.rev.active = true; w.rev.next = Date.now() + iv[w.rev.step] * DAY; }
+    } else { w.rev.step = 0; w.rev.active = true; w.rev.src = 'wrong'; w.rev.next = Date.now() + iv[0] * DAY; }
+  };
+  S.dueIds = function (now) {
+    now = now || Date.now();
+    return Object.keys(S.d.words).filter(function (id) {
+      var w = S.d.words[id]; return V.Data.byId[id] && w.rev && w.rev.active && w.rev.next != null && w.rev.next <= now;
+    });
+  };
+  S.activeRevIds = function () {
+    return Object.keys(S.d.words).filter(function (id) { var w = S.d.words[id]; return V.Data.byId[id] && w.rev && w.rev.active; });
+  };
+  S.nextDue = function () {
+    var t = null;
+    S.activeRevIds().forEach(function (id) { var n = S.d.words[id].rev.next; if (n != null && (t == null || n < t)) t = n; });
+    return t;
+  };
+  S.wordStatus = function (id) {
+    var w = S.peek(id);
+    if (!w || !Object.keys(w.lv).length) return 'new';
+    if (w.rev && w.rev.active) return 'learning';
+    return 'solid';
+  };
+  /* --- đồng bộ (tuỳ chọn) --- */
+  S.remoteKey = function () { return S.user.classCode + '|' + U.norm(S.user.name); };
+  S.push = function () {
+    V.Logger.send({ type: 'vocab_progress', key: S.remoteKey(), student: S.user.name, classCode: S.user.classCode, updated: S.d.updated, data: JSON.stringify(S.d) });
+  };
+  S.pull = function () {
+    var url = CFG().webhookUrl;
+    if (!CFG().syncProgress || !url || S.user.teacher) return Promise.resolve(false);
+    return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'action=progress&key=' + encodeURIComponent(S.remoteKey()))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok || !j.data) return false;
+        var rem = typeof j.data === 'string' ? JSON.parse(j.data) : j.data;
+        S.merge(rem); S.save(); return true;
+      }).catch(function () { return false; });
+  };
+  S.merge = function (rem) {
+    if (!rem || rem.v !== 1) return;
+    Object.keys(rem.words || {}).forEach(function (id) {
+      var a = S.d.words[id], b = rem.words[id];
+      if (!a || (b.lastSeen || 0) > (a.lastSeen || 0)) S.d.words[id] = b;
+      else if (a && b.audioHeard) a.audioHeard = true;
+    });
+    Object.keys(rem.runs || {}).forEach(function (rid) {
+      var a = S.d.runs[rid], b = rem.runs[rid];
+      if (!a) { S.d.runs[rid] = b; return; }
+      Object.keys(b.levels || {}).forEach(function (k) {
+        var x = a.levels[k], y = b.levels[k];
+        if (!x || (y.doneAt || 0) > (x.doneAt || 0) || (y.attempts || 0) > (x.attempts || 0)) a.levels[k] = y;
+      });
+    });
+    if (rem.core && rem.core.active && (!S.d.core.active || rem.core.active.created > S.d.core.active.created)) S.d.core.active = rem.core.active;
+    if (rem.core && (rem.core.history || []).length > S.d.core.history.length) S.d.core.history = rem.core.history;
+  };
+
+  /* ============================================================
+     GHI SHEET (có hàng đợi gửi lại khi mất mạng)
+     ============================================================ */
+  var L = V.Logger = { enabled: function () { return !!CFG().webhookUrl; }, sent: [] };
+  L.sent = [];
+  function outbox() { try { return JSON.parse(lsGet('vocab.outbox') || '[]'); } catch (e) { return []; } }
+  function setOutbox(a) { lsSet('vocab.outbox', JSON.stringify(a.slice(-200))); }
+  L.post = function (payload) {
+    return fetch(CFG().webhookUrl, {
+      method: 'POST', mode: 'no-cors', keepalive: payload.type !== 'vocab_progress',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload)
+    });
+  };
+  L.send = function (payload) {
+    L.sent.push(payload);
+    if (!L.enabled()) return Promise.resolve(false);
+    return L.post(payload).then(function () { return true; }).catch(function () {
+      var o = outbox(); o.push(payload); setOutbox(o); return false;
+    });
+  };
+  L.flush = function () {
+    if (!L.enabled()) return;
+    var o = outbox(); if (!o.length) return;
+    setOutbox([]);
+    o.forEach(function (p) { L.send(p); });
+  };
+  global.addEventListener && global.addEventListener('online', function () { L.flush(); });
+
+  /* ---- bộ đếm chuyển tab (chỉ dùng visibilitychange để không đếm đúp) ---- */
+  V.tabSwitches = 0;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) V.tabSwitches++; });
+})(window);
