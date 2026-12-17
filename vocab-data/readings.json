@@ -14,12 +14,46 @@
    ],
    "apply": [
     {
+     "for": [
+      "app2"
+     ],
      "title": "The car park garden",
      "text": "Last year, the town council decided to [[convert@convert]] an empty car park into a small garden. The aim was to [[reduce@reduce]] the heat in the city centre and to [[encourage@encourage]] families to spend more time outdoors. At first, money was the main [[obstacle@obstacle]] to the plan."
     },
     {
+     "for": [
+      "app2"
+     ],
      "title": "Neighbours at work",
      "text": "Then local shops agreed to [[cooperate@cooperate]] with the council and paid for the trees and benches. Many people now say the garden has had a lasting [[effect@effect]] on how friendly the street feels. With this support, the council hopes to [[overcome@overcome]] the shortage of play areas in other districts."
+    },
+    {
+     "for": [
+      "app3"
+     ],
+     "title": "The bike lane trial",
+     "text": "The city decided to [[convert@convert]] one traffic lane into a bike lane. Officials hoped it would [[reduce@reduce]] the number of cars downtown. Several cycling clubs agreed to [[cooperate@cooperate]] with the city and test the new route for a month."
+    },
+    {
+     "for": [
+      "app3"
+     ],
+     "title": "Learning from the trial",
+     "text": "The trial had a clear [[effect@effect]] on traffic: journey times fell by ten percent. Not every driver was happy, and noise from building work was one [[obstacle@obstacle]] to the project. Still, a good first result will [[encourage@encourage]] other towns to try the same idea, and the council is confident it can [[overcome@overcome]] the remaining complaints."
+    },
+    {
+     "for": [
+      "app4"
+     ],
+     "title": "A school roof project",
+     "text": "Students at a local school wanted to [[convert@convert]] their flat roof into a vegetable garden. Their science teacher helped them [[reduce@reduce]] the cost by asking shops for old wooden boxes. At first, the strong wind was a major [[obstacle@obstacle]]."
+    },
+    {
+     "for": [
+      "app4"
+     ],
+     "title": "Everyone helps",
+     "text": "Parents agreed to [[cooperate@cooperate]] and built a low wall to [[overcome@overcome]] the problem. The head teacher said the project would [[encourage@encourage]] children to eat more fresh food, and she expects a lasting [[effect@effect]] on their health."
     }
    ]
   },
@@ -36,12 +70,46 @@
    ],
    "apply": [
     {
+     "for": [
+      "app2"
+     ],
      "title": "A later start",
      "text": "A secondary school in the north recently [[compared@compare]] the results of two groups of students: one started lessons at 8 a.m., the other at 9 a.m. The later start produced a [[significant@significant]] improvement in test scores. Teachers believe that extra rest can [[affect@affect]] a student's mood as well as their grades."
     },
     {
+     "for": [
+      "app2"
+     ],
      "title": "A quiet room",
      "text": "To [[reduce@reduce]] stress before exams, the school now offers a quiet room. Staff [[encourage@encourage]] students to take short breaks, and they [[ensure@ensure]] that the room is open at lunchtime. Parents have noticed a clear [[effect@effect]] on how calm their children feel at home."
+    },
+    {
+     "for": [
+      "app3"
+     ],
+     "title": "Homework and sleep",
+     "text": "A group of parents wanted to [[compare@compare]] the time their children spent on homework in different year groups. The figures showed a [[significant@significant]] difference: older students worked nearly two hours longer each evening. This heavy workload can [[affect@affect]] how much they sleep."
+    },
+    {
+     "for": [
+      "app3"
+     ],
+     "title": "Teachers respond",
+     "text": "Teachers decided to [[reduce@reduce]] the homework given on Fridays. They also tried to [[ensure@ensure]] that no student had more than one big task a night. Early reports show a good [[effect@effect]] on attendance, and this success should [[encourage@encourage]] the school to keep the new rules."
+    },
+    {
+     "for": [
+      "app4"
+     ],
+     "title": "A sleep survey",
+     "text": "A student magazine ran a survey to [[compare@compare]] how long boys and girls sleep. The results showed no [[significant@significant]] gap between the two groups. However, using phones in bed seemed to [[affect@affect]] the quality of sleep for many readers."
+    },
+    {
+     "for": [
+      "app4"
+     ],
+     "title": "The editor's advice",
+     "text": "The editor wrote that schools should [[reduce@reduce]] early-morning tests and [[ensure@ensure]] that students have time for breakfast. A healthy start has a strong [[effect@effect]] on concentration, so the magazine will [[encourage@encourage]] readers to share their own sleep tips."
     }
    ]
   }

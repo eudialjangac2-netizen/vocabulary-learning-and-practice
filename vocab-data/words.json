@@ -27,7 +27,9 @@
     "demo-urban-nature",
     "demo-sleep-memory"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "Using public transport can [[reduce]] traffic in big cities.",
+   "exNew3": "We have [[reduced]] the time we spend on social media this month."
   },
   {
    "id": "effect",
@@ -58,7 +60,9 @@
     "demo-urban-nature",
     "demo-sleep-memory"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "The new rule had an immediate [[effect]] on the number of late students.",
+   "exNew3": "Scientists are studying the long-term [[effects]] of pollution on the sea."
   },
   {
    "id": "encourage",
@@ -86,7 +90,9 @@
     "demo-urban-nature",
     "demo-sleep-memory"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "Good marks will [[encourage]] her to study even harder.",
+   "exNew3": "The coach always [[encourages]] players who make mistakes."
   },
   {
    "id": "convert",
@@ -112,7 +118,9 @@
    "readings": [
     "demo-urban-nature"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "Can you [[convert]] this amount into dollars for me?",
+   "exNew3": "They are [[converting]] the old cinema into a library."
   },
   {
    "id": "cooperate",
@@ -142,7 +150,9 @@
    "topic": "general",
    "variants": [
     "co-operate"
-   ]
+   ],
+   "exNew2": "Students learn more when they [[cooperate]] on a project.",
+   "exNew3": "The two countries agreed to [[cooperate]] in the fight against crime."
   },
   {
    "id": "overcome",
@@ -171,7 +181,9 @@
     "s": "overcomes",
     "ed": "overcame",
     "ing": "overcoming"
-   }
+   },
+   "exNew2": "It took him a year to [[overcome]] his shyness.",
+   "exNew3": "The team [[overcame]] the difficult weather and reached the top."
   },
   {
    "id": "obstacle",
@@ -195,7 +207,9 @@
    "readings": [
     "demo-urban-nature"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "Bad roads are an [[obstacle]] to trade in the region.",
+   "exNew3": "Tom jumped over every [[obstacle]] on the running track."
   },
   {
    "id": "affect",
@@ -221,7 +235,9 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "Noise from the street can [[affect]] your sleep.",
+   "exNew3": "How does tiredness [[affect]] your ability to learn?"
   },
   {
    "id": "significant",
@@ -248,7 +264,9 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "There was no [[significant]] change in the results this year.",
+   "exNew3": "The discovery was [[significant]] because it saved many lives."
   },
   {
    "id": "compare",
@@ -275,7 +293,9 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "Let's [[compare]] our answers before we hand in the work.",
+   "exNew3": "People often [[compare]] this city with Paris."
   },
   {
    "id": "ensure",
@@ -299,7 +319,9 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "general"
+   "topic": "general",
+   "exNew2": "The guard checks the doors to [[ensure]] everyone's safety.",
+   "exNew3": "We use strong locks to [[ensure]] that the building is safe."
   },
   {
    "id": "urban",
