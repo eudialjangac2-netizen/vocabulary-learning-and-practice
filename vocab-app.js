@@ -525,6 +525,8 @@
     wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Bảng từ' }),
       el('p', { text: D.source === 'sheet' ? '✔ Đang đọc bảng từ trực tiếp từ trang "Bảng từ" trong Google Sheet (' + D.words.length + ' từ). Sửa trên Sheet, tải lại trang này là thấy.' : '📄 Đang dùng file words.json (' + D.words.length + ' từ).' }),
       D.sourceNote ? el('p', { class: 'warn', text: '⚠️ ' + D.sourceNote }) : null,
+      el('p', { text: D.readingsSource === 'sheet' ? '✔ Bài đọc và đoạn vận dụng đang đọc từ trang "Bài đọc" / "Đoạn vận dụng" trong Google Sheet (' + D.readings.length + ' bài).' : '📄 Bài đọc đang dùng readings.json trên GitHub (chưa có bài nào ở trang "Bài đọc" của Sheet).' }),
+      D.readingsNote ? el('p', { class: 'warn', text: '⚠️ ' + D.readingsNote }) : null,
       el('p', { class: 'dim', text: 'Công cụ dự phòng: chọn file CSV UTF-8 để kiểm tra lỗi và tải words.json, hoặc tải bảng từ hiện tại về để sửa trong Excel.' }),
       el('div', { class: 'row' }, [file, el('button', { class: 'btn ghost small', type: 'button', text: '⬇ Tải bảng từ hiện tại (CSV)', onclick: function () { download('bang-tu.csv', wordsToCSV(D.words), 'text/csv'); } })]), out]));
     // webhook

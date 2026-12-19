@@ -19,6 +19,7 @@ window.VOCAB.CONFIG = {
     words: 'vocab-data/words.json',              // bảng từ (nguồn duy nhất)
     readings: 'vocab-data/readings.json',        // bài đọc + đoạn văn vận dụng MỚI
     /* Nhập từ thẳng trên Google Sheet (trang "Bảng từ"): bật wordsFromSheet và dán webhookUrl ở trên. */
+    readingsFromSheet: true,   // true: bài đọc + đoạn vận dụng đọc từ trang "Bài đọc" và "Đoạn vận dụng" trong Google Sheet (trống/lỗi → readings.json)
     wordsFromSheet: true,   // true: đọc bảng từ từ trang "Bảng từ" trong Google Sheet (cần webhookUrl); lỗi/trống → dùng words.json
     wordsCsvUrl: ''         // (tuỳ chọn) địa chỉ CSV khác, ưu tiên hơn wordsFromSheet
   },

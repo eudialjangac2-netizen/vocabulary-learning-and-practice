@@ -344,7 +344,20 @@
           .then(function (t) { var ws = D.csvToWords(t); if (!ws.length) throw new Error('trang "Bảng từ" chưa có từ nào'); D.source = 'sheet'; D.sourceNote = ''; return ws; })
           .catch(function (e) { D.sourceNote = 'Không đọc được Bảng từ trên Google Sheet (' + e.message + ') — đang dùng words.json'; return fromJson(); })
       : fromJson();
-    return Promise.all([pW, getJSON(c.readings)]).then(function (res) { D.set(res[0], res[1].readings || res[1]); return D; });
+    // Nguồn bài đọc: (1) trang "Bài đọc" + "Đoạn vận dụng" trong Google Sheet, (2) readings.json dự phòng
+    var readUrl = c.wordsFromSheet && CFG().webhookUrl && c.readingsFromSheet !== false
+      ? CFG().webhookUrl + (CFG().webhookUrl.indexOf('?') >= 0 ? '&' : '?') + 'action=readings&t=' + Date.now() : '';
+    function readingsFromJson() { D.readingsSource = 'json'; return getJSON(c.readings).then(function (j) { return j.readings || j; }); }
+    var pR = readUrl
+      ? fetch(readUrl).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (j) {
+            var rs = (j && j.readings) || [];
+            if (!j || !j.ok || !rs.length) throw new Error('trang "Bài đọc" chưa có bài nào');
+            D.readingsSource = 'sheet'; D.readingsNote = ''; return rs;
+          })
+          .catch(function (e) { D.readingsNote = 'Không đọc được trang "Bài đọc" trên Google Sheet (' + e.message + ') — đang dùng readings.json'; return readingsFromJson(); })
+      : readingsFromJson();
+    return Promise.all([pW, pR]).then(function (res) { D.set(res[0], res[1]); return D; });
   };
   D.set = function (words, readings) {
     D.words = words.map(normalizeWord);
@@ -398,7 +411,7 @@
       if (w.en && new RegExp('\\b' + U.escRe(w.word) + '\\b', 'i').test(w.en)) add('warn', w.id, 'Nghĩa tiếng Anh có chứa chính từ đó (lộ đáp án ở câu "cho nghĩa chọn từ")');
       if (w.distractors.length < 3) add('warn', w.id, 'Đáp án nhiễu < 3 (hệ thống sẽ tự bù từ bảng từ)');
       if (!w.readings.length) add('warn', w.id, 'Chưa gắn bài Reading nào (chỉ xuất hiện trong kho core)');
-      w.readings.forEach(function (rid) { if (!rids[rid]) add('error', w.id, 'Bài Reading "' + rid + '" không có trong readings.json'); });
+      w.readings.forEach(function (rid) { if (!rids[rid]) add('error', w.id, 'Bài Reading "' + rid + '" không có trong danh sách bài đọc (trang "Bài đọc" hoặc readings.json)'); });
       if (w.type === 'core') {
         var exs = U.exList(w);
         if (!exs.length) add('warn', w.id, 'Từ core chưa có câu ví dụ MỚI (cần cho Vận dụng)');
