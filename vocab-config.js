@@ -6,8 +6,12 @@ window.VOCAB.CONFIG = {
   appName: 'Ruby Từ vựng',
 
   /* ---- Đăng nhập (dùng chung với hệ thống IELTS Reading) ---- */
-  studentCode: 'IERB',                           // mã lớp của học sinh
-  teacher: { name: 'GVIERB', code: 'IE9.0' },    // giáo viên: tên đăng nhập + mã
+  /* Đăng nhập chính thức: trang "Giáo viên" và "Lớp" trong Google Sheet (loginFromSheet).
+     Hai mã dưới đây chỉ là DỰ PHÒNG khi hai trang đó còn trống hoặc chưa kết nối được; khi đã đủ mã trên Sheet, nên xoá. */
+  loginFromSheet: true,
+  studentCode: 'IERB',                           // mã lớp của học sinh (dự phòng)
+  studentProgram: 'IELTS',                       // chương trình của mã dự phòng: 'IELTS' hoặc 'PET'
+  teacher: { name: 'GVIERB', code: 'IE9.0' },    // giáo viên: tên đăng nhập + mã (dự phòng)
 
   /* ---- Ghi kết quả sang Google Sheet RIÊNG (trang "Từ vựng") ----
      Dán địa chỉ /exec của Apps Script (file vocab-apps-script.gs) vào đây.

@@ -299,7 +299,8 @@
     'ex_new': 'exNew', 'cau vi du moi': 'exNew', 'ex_new2': 'exNew2', 'cau vi du moi 2': 'exNew2', 'ex_new3': 'exNew3', 'cau vi du moi 3': 'exNew3', 'synonyms': 'synonyms', 'dong nghia': 'synonyms',
     'distractors': 'distractors', 'dap an nhieu': 'distractors', 'family': 'family', 'ho tu': 'family',
     'readings': 'readings', 'bai reading': 'readings', 'bai doc': 'readings', 'topic': 'topic', 'chu de': 'topic',
-    'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id'
+    'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id',
+    'band': 'band', 'nhom tu': 'band', 'nhom muc': 'band', 'nhom muc do': 'band'
   };
   var LIST_KEYS = ['synonyms', 'distractors', 'family', 'readings', 'variants'];
   D.csvToWords = function (text) {
@@ -319,8 +320,24 @@
     }).filter(function (o) { return o.word; });
   };
 
+  // Nhóm mức độ của từ (do giáo viên chọn theo lớp): A2-B1 · B1+ · B1-B2. Để trống = luôn được học.
+  D.BANDS = ['A2-B1', 'B1+', 'B1-B2'];
+  D.normBand = function (b) {
+    var raw = String(b == null ? '' : b).trim(); if (!raw) return '';
+    var k = raw.replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, '').toUpperCase();
+    return D.BANDS.indexOf(k) >= 0 ? k : raw;
+  };
+  D.parseBands = function (str) {
+    return String(str || '').split(/[;,|]/).map(D.normBand).filter(Boolean);
+  };
+  // từ có nằm trong các nhóm đã chọn không (bands rỗng = tất cả; từ chưa gắn nhóm hoặc nhóm lạ = luôn đưa vào)
+  D.bandOk = function (w, bands) {
+    return !bands || !bands.length || !w.band || D.BANDS.indexOf(w.band) < 0 || bands.indexOf(w.band) >= 0;
+  };
+
   function normalizeWord(w) {
     w.word = String(w.word || '').trim();
+    w.band = D.normBand(w.band);
     w.id = (w.id || w.word).toLowerCase().replace(/\s+/g, '-');
     var t = U.norm(w.type || 'core');
     w.type = /topic/.test(t) ? 'topic' : 'core';
@@ -359,18 +376,45 @@
       : readingsFromJson();
     return Promise.all([pW, pR]).then(function (res) { D.set(res[0], res[1]); return D; });
   };
+  // Chương trình (PET/IELTS), nhánh (homework / class) và unit của một bộ từ. Để trống: IELTS · homework.
+  D.PROGRAMS = ['PET', 'IELTS'];
+  D.parsePrograms = function (str) {
+    var out = [];
+    String(str || '').split(/[;,|\s]+/).forEach(function (x) { x = x.toUpperCase(); if (D.PROGRAMS.indexOf(x) >= 0 && out.indexOf(x) < 0) out.push(x); });
+    return out;
+  };
+  function normalizeReading(r) {
+    r.program = D.parsePrograms(r.program)[0] || (r.program ? String(r.program).trim() : 'IELTS');
+    r.branch = /class|lop|sach/i.test(U.norm(r.branch || '')) ? 'class' : 'homework';
+    r.unit = String(r.unit || '').trim();
+    return r;
+  }
   D.set = function (words, readings) {
     D.words = words.map(normalizeWord);
     D.byId = {}; D.words.forEach(function (w) { D.byId[w.id] = w; });
-    D.readings = readings || [];
+    D.readings = (readings || []).map(normalizeReading);
     D.readingsById = {}; D.readings.forEach(function (r) { D.readingsById[r.id] = r; });
     D.warnings = D.validate(D.words, D.readings);
   };
-  D.wordsOfReading = function (rid) {
-    return D.words.filter(function (w) { return w.readings.indexOf(rid) >= 0; })
+  D.wordsOfReading = function (rid, bands) {
+    return D.words.filter(function (w) { return w.readings.indexOf(rid) >= 0 && D.bandOk(w, bands); })
       .sort(function (a, b) { return (a.type === b.type ? 0 : a.type === 'core' ? -1 : 1); });
   };
-  D.coreWords = function () { return D.words.filter(function (w) { return w.type === 'core'; }); };
+  // opt = { programs: ['PET'], bands: ['A2-B1'] } — từ thuộc chương trình nào = chương trình của các bài chứa nó (từ chưa gắn bài: hiện cho mọi chương trình)
+  D.programsOfWord = function (w) {
+    var out = [];
+    w.readings.forEach(function (rid) { var r = D.readingsById[rid]; if (r && out.indexOf(r.program) < 0) out.push(r.program); });
+    return out;
+  };
+  D.coreWords = function (opt) {
+    opt = opt || {};
+    return D.words.filter(function (w) {
+      if (w.type !== 'core' || !D.bandOk(w, opt.bands)) return false;
+      if (!opt.programs || !opt.programs.length) return true;
+      var ps = D.programsOfWord(w);
+      return !ps.length || ps.some(function (p) { return opt.programs.indexOf(p) >= 0; });
+    });
+  };
   D.findByForm = function (str) {
     var s = str.toLowerCase();
     for (var i = 0; i < D.words.length; i++) if (U.allForms(D.words[i]).indexOf(s) >= 0) return D.words[i];
@@ -411,6 +455,8 @@
       if (w.en && new RegExp('\\b' + U.escRe(w.word) + '\\b', 'i').test(w.en)) add('warn', w.id, 'Nghĩa tiếng Anh có chứa chính từ đó (lộ đáp án ở câu "cho nghĩa chọn từ")');
       if (w.distractors.length < 3) add('warn', w.id, 'Đáp án nhiễu < 3 (hệ thống sẽ tự bù từ bảng từ)');
       if (!w.readings.length) add('warn', w.id, 'Chưa gắn bài Reading nào (chỉ xuất hiện trong kho core)');
+      if (w.band && D.BANDS.indexOf(w.band) < 0) add('warn', w.id, 'Nhóm mức "' + w.band + '" không hợp lệ (chỉ nhận: ' + D.BANDS.join(', ') + ') — từ này sẽ luôn được đưa vào bài');
+      if (!w.band && D.programsOfWord(w).indexOf('PET') >= 0) add('warn', w.id, 'Từ PET chưa có nhóm mức (cột band) — giáo viên không lọc được theo nhóm');
       w.readings.forEach(function (rid) { if (!rids[rid]) add('error', w.id, 'Bài Reading "' + rid + '" không có trong danh sách bài đọc (trang "Bài đọc" hoặc readings.json)'); });
       if (w.type === 'core') {
         var exs = U.exList(w);
@@ -433,7 +479,9 @@
     (readings || []).forEach(function (r) {
       var txt = (r.text || []).join('\n');
       var ws = words.filter(function (w) { return w.readings.indexOf(r.id) >= 0; });
-      if (!txt) add('warn', r.id, 'Bài đọc chưa có nội dung (text)');
+      if (D.PROGRAMS.indexOf(r.program) < 0) add('warn', r.id, 'Chương trình "' + r.program + '" không hợp lệ (chỉ nhận PET hoặc IELTS)');
+      if (r.branch === 'class') add('warn', r.id, 'Bộ từ nhánh "class" (sách học tại lớp) chưa được hỗ trợ trên web — bộ này tạm ẩn với học sinh');
+      if (!txt && r.branch !== 'class') add('warn', r.id, 'Bài đọc chưa có nội dung (text)');
       ws.forEach(function (w) { if (txt && !U.findMatches(txt, w).length) add('warn', w.id, 'Không tìm thấy trong bài "' + r.id + '" (kể cả dạng biến đổi)'); });
       (r.apply || []).forEach(function (b, bi) {
         var segs = U.parseGaps(b.text || '', null);
@@ -459,7 +507,7 @@
             if (pl.missing[lv].length) add('warn', r.id, 'Vận dụng ' + lv.slice(3) + ' không có chỗ trống cho: ' + pl.missing[lv].join(', '));
           });
         }
-      } else add('warn', r.id, 'Chưa có đoạn văn vận dụng (apply) — Vận dụng 2–4 sẽ bị bỏ qua cho bài này');
+      } else add('warn', r.id, 'Chưa có đoạn văn vận dụng — Vận dụng 2–4 sẽ dùng CÂU ĐƠN (câu ví dụ MỚI ex_new, ex_new2, ex_new3 của từ core)');
     });
     return out;
   };
