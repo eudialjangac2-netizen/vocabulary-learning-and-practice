@@ -299,8 +299,7 @@
     'ex_new': 'exNew', 'cau vi du moi': 'exNew', 'ex_new2': 'exNew2', 'cau vi du moi 2': 'exNew2', 'ex_new3': 'exNew3', 'cau vi du moi 3': 'exNew3', 'synonyms': 'synonyms', 'dong nghia': 'synonyms',
     'distractors': 'distractors', 'dap an nhieu': 'distractors', 'family': 'family', 'ho tu': 'family',
     'readings': 'readings', 'bai reading': 'readings', 'bai doc': 'readings', 'topic': 'topic', 'chu de': 'topic',
-    'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id',
-    'band': 'band', 'nhom tu': 'band', 'nhom muc': 'band', 'nhom muc do': 'band'
+    'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id'
   };
   var LIST_KEYS = ['synonyms', 'distractors', 'family', 'readings', 'variants'];
   D.csvToWords = function (text) {
@@ -320,24 +319,8 @@
     }).filter(function (o) { return o.word; });
   };
 
-  // Nhóm mức độ của từ (do giáo viên chọn theo lớp): A2-B1 · B1+ · B1-B2. Để trống = luôn được học.
-  D.BANDS = ['A2-B1', 'B1+', 'B1-B2'];
-  D.normBand = function (b) {
-    var raw = String(b == null ? '' : b).trim(); if (!raw) return '';
-    var k = raw.replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, '').toUpperCase();
-    return D.BANDS.indexOf(k) >= 0 ? k : raw;
-  };
-  D.parseBands = function (str) {
-    return String(str || '').split(/[;,|]/).map(D.normBand).filter(Boolean);
-  };
-  // từ có nằm trong các nhóm đã chọn không (bands rỗng = tất cả; từ chưa gắn nhóm hoặc nhóm lạ = luôn đưa vào)
-  D.bandOk = function (w, bands) {
-    return !bands || !bands.length || !w.band || D.BANDS.indexOf(w.band) < 0 || bands.indexOf(w.band) >= 0;
-  };
-
   function normalizeWord(w) {
     w.word = String(w.word || '').trim();
-    w.band = D.normBand(w.band);
     w.id = (w.id || w.word).toLowerCase().replace(/\s+/g, '-');
     var t = U.norm(w.type || 'core');
     w.type = /topic/.test(t) ? 'topic' : 'core';
@@ -396,11 +379,11 @@
     D.readingsById = {}; D.readings.forEach(function (r) { D.readingsById[r.id] = r; });
     D.warnings = D.validate(D.words, D.readings);
   };
-  D.wordsOfReading = function (rid, bands) {
-    return D.words.filter(function (w) { return w.readings.indexOf(rid) >= 0 && D.bandOk(w, bands); })
+  D.wordsOfReading = function (rid) {
+    return D.words.filter(function (w) { return w.readings.indexOf(rid) >= 0; })
       .sort(function (a, b) { return (a.type === b.type ? 0 : a.type === 'core' ? -1 : 1); });
   };
-  // opt = { programs: ['PET'], bands: ['A2-B1'] } — từ thuộc chương trình nào = chương trình của các bài chứa nó (từ chưa gắn bài: hiện cho mọi chương trình)
+  // opt = { programs: ['PET'] } — từ thuộc chương trình nào = chương trình của các bài chứa nó (từ chưa gắn bài: hiện cho mọi chương trình)
   D.programsOfWord = function (w) {
     var out = [];
     w.readings.forEach(function (rid) { var r = D.readingsById[rid]; if (r && out.indexOf(r.program) < 0) out.push(r.program); });
@@ -409,7 +392,7 @@
   D.coreWords = function (opt) {
     opt = opt || {};
     return D.words.filter(function (w) {
-      if (w.type !== 'core' || !D.bandOk(w, opt.bands)) return false;
+      if (w.type !== 'core') return false;
       if (!opt.programs || !opt.programs.length) return true;
       var ps = D.programsOfWord(w);
       return !ps.length || ps.some(function (p) { return opt.programs.indexOf(p) >= 0; });
@@ -455,8 +438,6 @@
       if (w.en && new RegExp('\\b' + U.escRe(w.word) + '\\b', 'i').test(w.en)) add('warn', w.id, 'Nghĩa tiếng Anh có chứa chính từ đó (lộ đáp án ở câu "cho nghĩa chọn từ")');
       if (w.distractors.length < 3) add('warn', w.id, 'Đáp án nhiễu < 3 (hệ thống sẽ tự bù từ bảng từ)');
       if (!w.readings.length) add('warn', w.id, 'Chưa gắn bài Reading nào (chỉ xuất hiện trong kho core)');
-      if (w.band && D.BANDS.indexOf(w.band) < 0) add('warn', w.id, 'Nhóm mức "' + w.band + '" không hợp lệ (chỉ nhận: ' + D.BANDS.join(', ') + ') — từ này sẽ luôn được đưa vào bài');
-      if (!w.band && D.programsOfWord(w).indexOf('PET') >= 0) add('warn', w.id, 'Từ PET chưa có nhóm mức (cột band) — giáo viên không lọc được theo nhóm');
       w.readings.forEach(function (rid) { if (!rids[rid]) add('error', w.id, 'Bài Reading "' + rid + '" không có trong danh sách bài đọc (trang "Bài đọc" hoặc readings.json)'); });
       if (w.type === 'core') {
         var exs = U.exList(w);

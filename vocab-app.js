@@ -23,24 +23,15 @@
     if (u.teacher && App.progPick && ps.indexOf(App.progPick) >= 0) return [App.progPick];
     return ps;
   }
-  // nhóm từ: ?band=A2-B1,B1+ trên đường dẫn (ưu tiên) → nhóm của lớp trong trang "Lớp" → tất cả. Giáo viên mặc định xem tất cả.
-  function activeBands() {
-    if (App.bandParam && App.bandParam.length) return App.bandParam;
-    return App.user && !App.user.teacher ? (App.user.band || []) : [];
-  }
   function inScope(rd) { return userPrograms().indexOf(rd.program) >= 0 && rd.branch !== 'class'; }
-  function scopedCore() { return D.coreWords({ programs: userPrograms(), bands: activeBands() }); }
+  function scopedCore() { return D.coreWords({ programs: userPrograms() }); }
   function progLabel(run) { return run.reading ? run.reading.program : userPrograms().join(';'); }
-  function bandLabel() { var b = activeBands(); return b.length ? b.join('; ') : 'Tất cả'; }
   function stopCurrent() { if (App.current) { App.current.aborted = true; App.current = null; } V.Audio.stop(); }
 
   /* ---------------- dựng "bài" (run) ---------------- */
   function readingRun(rd) {
-    var ws = D.wordsOfReading(rd.id, activeBands()), relaxed = false;
-    // Bộ ít từ: nếu lọc theo nhóm của lớp còn quá ít từ thì học đủ tất cả từ của bộ (tránh bộ chỉ còn 1–2 từ)
-    var all = activeBands().length ? D.wordsOfReading(rd.id) : ws, minW = CFG().bandMinWords == null ? 5 : CFG().bandMinWords;
-    if (ws.length < minW && all.length > ws.length) { ws = all; relaxed = true; }
-    return { id: rd.id, kind: 'reading', title: rd.title, sub: rd.topic || '', theme: rd.theme || 'spring', readingId: rd.id, reading: rd, words: ws, bandRelaxed: relaxed, hasApply: (rd.apply || []).length > 0 };
+    var ws = D.wordsOfReading(rd.id);
+    return { id: rd.id, kind: 'reading', title: rd.title, sub: rd.topic || '', theme: rd.theme || 'spring', readingId: rd.id, reading: rd, words: ws, hasApply: (rd.apply || []).length > 0 };
   }
   function coreRun(act) {
     var ws = act.wordIds.map(function (id) { return D.byId[id]; }).filter(Boolean);
@@ -147,7 +138,7 @@
       'Kết quả': event === 'completed' ? (d.passed ? 'Đạt' : 'Chưa đạt (tạm dừng)') : 'Đang làm',
       'Từ sai': event === 'completed' ? (d.wrongWords.join(', ') || '-') : '-',
       'Số lần chuyển tab': d.tabs, 'Thời gian làm (giây)': event === 'completed' ? Math.round((d.t1 - d.t0) / 1000) : '-',
-      'Chương trình': progLabel(run), 'Nhóm từ': bandLabel()
+      'Chương trình': progLabel(run)
     });
   }
   function logWords(run, key, rows, t) {
@@ -287,8 +278,8 @@
   }
   function legacyLogin(nm, cd) {          // dự phòng khi trang "Giáo viên"/"Lớp" chưa có: dùng mã trong vocab-config.js
     var t = CFG().teacher;
-    if (t && nm.toLowerCase() === t.name.toLowerCase() && cd.toLowerCase() === t.code.toLowerCase()) return { name: t.name, classCode: 'GV', teacher: true, programs: D.PROGRAMS.slice(), band: [] };
-    if (CFG().studentCode && cd.toLowerCase() === CFG().studentCode.toLowerCase()) return { name: nm, classCode: CFG().studentCode.toUpperCase(), teacher: false, program: CFG().studentProgram || 'IELTS', band: [] };
+    if (t && nm.toLowerCase() === t.name.toLowerCase() && cd.toLowerCase() === t.code.toLowerCase()) return { name: t.name, classCode: 'GV', teacher: true, programs: D.PROGRAMS.slice() };
+    if (CFG().studentCode && cd.toLowerCase() === CFG().studentCode.toLowerCase()) return { name: nm, classCode: CFG().studentCode.toUpperCase(), teacher: false, program: CFG().studentProgram || 'IELTS' };
     return null;
   }
   async function login(name, code, errEl, btn) {
@@ -300,8 +291,8 @@
     if (r.state === 'ok') {
       var j = r.j;
       user = j.role === 'teacher'
-        ? { name: j.name || nm, classCode: 'GV', teacher: true, programs: j.programs && j.programs.length ? j.programs : D.PROGRAMS.slice(), band: [] }
-        : { name: nm, classCode: String(j.classCode || cd).toUpperCase(), teacher: false, program: j.program || 'IELTS', band: D.parseBands((j.band || []).join(';')) };
+        ? { name: j.name || nm, classCode: 'GV', teacher: true, programs: j.programs && j.programs.length ? j.programs : D.PROGRAMS.slice() }
+        : { name: nm, classCode: String(j.classCode || cd).toUpperCase(), teacher: false, program: j.program || 'IELTS' };
     } else if (r.state === 'bad') { errEl.textContent = 'Mã lớp chưa đúng. Hỏi giáo viên nhé.'; return; }
     else {
       user = legacyLogin(nm, cd);
@@ -328,7 +319,6 @@
     var q = location.search, wrap = el('div', { class: 'home' });
     wrap.appendChild(el('div', { class: 'hello' }, [el('h1', { text: 'Chào ' + App.user.name + '!' }), el('p', { class: 'dim', text: 'Chọn một bộ từ để học. Mỗi bộ gồm 2 buổi: buổi 1 làm quen từ, buổi 2 vận dụng và ôn lại.' })]));
     if (App.flash) { wrap.appendChild(el('div', { class: 'panel msg warn', role: 'alert', text: App.flash })); App.flash = ''; }
-    if (activeBands().length) wrap.appendChild(el('p', { class: 'dim band-note', text: '🎯 Nhóm từ giáo viên chọn cho lớp: ' + activeBands().join(' · ') }));
     if (App.user.teacher && (App.user.programs || D.PROGRAMS).length > 1) {
       var all = App.user.programs || D.PROGRAMS;
       wrap.appendChild(el('div', { class: 'seg prog-pick' }, [['', 'Tất cả chương trình']].concat(all.map(function (p) { return [p, p]; })).map(function (o) {
@@ -352,7 +342,6 @@
       var run = readingRun(rd), p = runProgress(run), nc = run.words.filter(function (w) { return w.type === 'core'; }).length;
       grid.appendChild(el('div', { class: 'card set-card', data: { theme: rd.theme || 'spring' } }, [
         el('div', { class: 'card-body' }, [el('h3', { text: rd.title }), el('div', { class: 'dim', text: (rd.topic || '') + (rd.book ? ' · ' + rd.book : '') }),
-          run.bandRelaxed ? el('div', { class: 'dim', text: 'Bộ này ít từ nên học đủ tất cả các từ.' }) : null,
           el('div', { class: 'chips' }, [chip('core', nc), chip('topic', run.words.length - nc)]),
           el('div', { class: 'prog' }, [el('i', { style: 'width:' + pct(p.done, p.total) + '%' })]),
           el('div', { class: 'dim', text: 'Đã xong ' + p.done + '/' + p.total + ' cấp' })]),
@@ -533,13 +522,13 @@
 
   /* ---------- Công cụ giáo viên ---------- */
   function wordsToCSV(words) {
-    var cols = ['word', 'ipa', 'pos', 'type', 'en', 'vi', 'ex_reading', 'ex_new', 'synonyms', 'distractors', 'family', 'readings', 'topic', 'audio', 'variants', 'ex_new2', 'ex_new3', 'band'];
+    var cols = ['word', 'ipa', 'pos', 'type', 'en', 'vi', 'ex_reading', 'ex_new', 'synonyms', 'distractors', 'family', 'readings', 'topic', 'audio', 'variants', 'ex_new2', 'ex_new3'];
     function q(s) { s = String(s == null ? '' : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
     var lines = [cols.join(',')];
     words.forEach(function (w) {
       var exr = w.exReading && typeof w.exReading === 'object' ? Object.keys(w.exReading).map(function (k) { return k + '::' + w.exReading[k]; }).join(' || ') : (w.exReading || '');
       lines.push([w.word, w.ipa, w.pos, w.type, w.en, w.vi, exr, w.exNew || '', (w.synonyms || []).join(';'), (w.distractors || []).join(';'), (w.family || []).join(';'),
-        (w.readings || []).join(';'), w.topic === 'general' ? 'general' : w.topic, w.audio || '', (w.variants || []).join(';'), w.exNew2 || '', w.exNew3 || '', w.band || ''].map(q).join(','));
+        (w.readings || []).join(';'), w.topic === 'general' ? 'general' : w.topic, w.audio || '', (w.variants || []).join(';'), w.exNew2 || '', w.exNew3 || ''].map(q).join(','));
     });
     return '﻿' + lines.join('\n');
   }
@@ -647,7 +636,6 @@
     appEl = U.$('#app'); whoEl = U.$('#who'); homeBtn = U.$('#btnHome'); backLink = U.$('#backLink');
     homeBtn.addEventListener('click', function () { if (App.user) { stopCurrent(); go('#/'); } });
     window.addEventListener('hashchange', function () { if (App.user) { stopCurrent(); route(); } });
-    var bm = /[?&]band=([^&]+)/.exec(location.search); App.bandParam = bm ? D.parseBands(decodeURIComponent(bm[1])) : null;
     document.title = CFG().appName;
     U.$('#appName').textContent = CFG().appName;
     // chặn chuột phải / copy trên khu vực làm bài cho học sinh (giáo viên được bỏ qua)

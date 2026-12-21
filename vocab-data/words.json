@@ -29,8 +29,7 @@
    ],
    "topic": "general",
    "exNew2": "Using public transport can [[reduce]] traffic in big cities.",
-   "exNew3": "We have [[reduced]] the time we spend on social media this month.",
-   "band": "B1+"
+   "exNew3": "We have [[reduced]] the time we spend on social media this month."
   },
   {
    "id": "effect",
@@ -63,8 +62,7 @@
    ],
    "topic": "general",
    "exNew2": "The new rule had an immediate [[effect]] on the number of late students.",
-   "exNew3": "Scientists are studying the long-term [[effects]] of pollution on the sea.",
-   "band": "B1+"
+   "exNew3": "Scientists are studying the long-term [[effects]] of pollution on the sea."
   },
   {
    "id": "encourage",
@@ -94,8 +92,7 @@
    ],
    "topic": "general",
    "exNew2": "Good marks will [[encourage]] her to study even harder.",
-   "exNew3": "The coach always [[encourages]] players who make mistakes.",
-   "band": "B1-B2"
+   "exNew3": "The coach always [[encourages]] players who make mistakes."
   },
   {
    "id": "convert",
@@ -123,8 +120,7 @@
    ],
    "topic": "general",
    "exNew2": "Can you [[convert]] this amount into dollars for me?",
-   "exNew3": "They are [[converting]] the old cinema into a library.",
-   "band": "B1-B2"
+   "exNew3": "They are [[converting]] the old cinema into a library."
   },
   {
    "id": "cooperate",
@@ -156,8 +152,7 @@
     "co-operate"
    ],
    "exNew2": "Students learn more when they [[cooperate]] on a project.",
-   "exNew3": "The two countries agreed to [[cooperate]] in the fight against crime.",
-   "band": "B1-B2"
+   "exNew3": "The two countries agreed to [[cooperate]] in the fight against crime."
   },
   {
    "id": "overcome",
@@ -188,8 +183,7 @@
     "ing": "overcoming"
    },
    "exNew2": "It took him a year to [[overcome]] his shyness.",
-   "exNew3": "The team [[overcame]] the difficult weather and reached the top.",
-   "band": "B1-B2"
+   "exNew3": "The team [[overcame]] the difficult weather and reached the top."
   },
   {
    "id": "obstacle",
@@ -215,8 +209,7 @@
    ],
    "topic": "general",
    "exNew2": "Bad roads are an [[obstacle]] to trade in the region.",
-   "exNew3": "Tom jumped over every [[obstacle]] on the running track.",
-   "band": "B1-B2"
+   "exNew3": "Tom jumped over every [[obstacle]] on the running track."
   },
   {
    "id": "affect",
@@ -244,8 +237,7 @@
    ],
    "topic": "general",
    "exNew2": "Noise from the street can [[affect]] your sleep.",
-   "exNew3": "How does tiredness [[affect]] your ability to learn?",
-   "band": "B1-B2"
+   "exNew3": "How does tiredness [[affect]] your ability to learn?"
   },
   {
    "id": "significant",
@@ -274,8 +266,7 @@
    ],
    "topic": "general",
    "exNew2": "There was no [[significant]] change in the results this year.",
-   "exNew3": "The discovery was [[significant]] because it saved many lives.",
-   "band": "B1-B2"
+   "exNew3": "The discovery was [[significant]] because it saved many lives."
   },
   {
    "id": "compare",
@@ -304,8 +295,7 @@
    ],
    "topic": "general",
    "exNew2": "Let's [[compare]] our answers before we hand in the work.",
-   "exNew3": "People often [[compare]] this city with Paris.",
-   "band": "B1-B2"
+   "exNew3": "People often [[compare]] this city with Paris."
   },
   {
    "id": "ensure",
@@ -331,8 +321,7 @@
    ],
    "topic": "general",
    "exNew2": "The guard checks the doors to [[ensure]] everyone's safety.",
-   "exNew3": "We use strong locks to [[ensure]] that the building is safe.",
-   "band": "B1-B2"
+   "exNew3": "We use strong locks to [[ensure]] that the building is safe."
   },
   {
    "id": "urban",
@@ -354,8 +343,7 @@
    "readings": [
     "demo-urban-nature"
    ],
-   "topic": "environment",
-   "band": "B1-B2"
+   "topic": "environment"
   },
   {
    "id": "pollution",
@@ -378,8 +366,7 @@
    "readings": [
     "demo-urban-nature"
    ],
-   "topic": "environment",
-   "band": "B1-B2"
+   "topic": "environment"
   },
   {
    "id": "absorb",
@@ -403,8 +390,7 @@
    "readings": [
     "demo-urban-nature"
    ],
-   "topic": "environment",
-   "band": "B1-B2"
+   "topic": "environment"
   },
   {
    "id": "shade",
@@ -424,8 +410,7 @@
    "readings": [
     "demo-urban-nature"
    ],
-   "topic": "environment",
-   "band": "B1-B2"
+   "topic": "environment"
   },
   {
    "id": "resident",
@@ -449,8 +434,7 @@
    "readings": [
     "demo-urban-nature"
    ],
-   "topic": "environment",
-   "band": "B1-B2"
+   "topic": "environment"
   },
   {
    "id": "rooftop",
@@ -470,8 +454,7 @@
    "readings": [
     "demo-urban-nature"
    ],
-   "topic": "environment",
-   "band": "B1-B2"
+   "topic": "environment"
   },
   {
    "id": "brain",
@@ -491,8 +474,7 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "health",
-   "band": "B1-B2"
+   "topic": "health"
   },
   {
    "id": "memory",
@@ -512,8 +494,7 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "health",
-   "band": "B1-B2"
+   "topic": "health"
   },
   {
    "id": "nap",
@@ -535,8 +516,7 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "health",
-   "band": "B1-B2"
+   "topic": "health"
   },
   {
    "id": "alertness",
@@ -558,8 +538,7 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "health",
-   "band": "B1-B2"
+   "topic": "health"
   },
   {
    "id": "routine",
@@ -581,8 +560,7 @@
    "readings": [
     "demo-sleep-memory"
    ],
-   "topic": "health",
-   "band": "B1-B2"
+   "topic": "health"
   }
  ]
 }
