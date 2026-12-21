@@ -35,6 +35,9 @@ window.VOCAB.CONFIG = {
      Nút quay lại bài đọc (để '' nếu chưa cần). {id} sẽ được thay bằng mã bài. */
   readingUrl: '',
 
+  /* ---- Nhóm từ (band): nếu sau khi lọc theo nhóm của lớp, một bộ còn ít hơn số từ này thì học đủ tất cả từ của bộ ---- */
+  bandMinWords: 5,
+
   /* ---- Mức đạt từng cấp (0.8 = 80%; đặc tả: 80–90%) ---- */
   passRate: { fc: 0.8, rec1: 0.8, rec1b: 0.8, rec2: 0.8, cmp1: 0.8, cmp2: 0.8,
               app1: 0.8, app2: 0.8, app3: 0.8, app4: 0.8, rev: 1 },

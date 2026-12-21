@@ -36,8 +36,11 @@
 
   /* ---------------- dựng "bài" (run) ---------------- */
   function readingRun(rd) {
-    var ws = D.wordsOfReading(rd.id, activeBands());
-    return { id: rd.id, kind: 'reading', title: rd.title, sub: rd.topic || '', theme: rd.theme || 'spring', readingId: rd.id, reading: rd, words: ws, hasApply: (rd.apply || []).length > 0 };
+    var ws = D.wordsOfReading(rd.id, activeBands()), relaxed = false;
+    // Bộ ít từ: nếu lọc theo nhóm của lớp còn quá ít từ thì học đủ tất cả từ của bộ (tránh bộ chỉ còn 1–2 từ)
+    var all = activeBands().length ? D.wordsOfReading(rd.id) : ws, minW = CFG().bandMinWords == null ? 5 : CFG().bandMinWords;
+    if (ws.length < minW && all.length > ws.length) { ws = all; relaxed = true; }
+    return { id: rd.id, kind: 'reading', title: rd.title, sub: rd.topic || '', theme: rd.theme || 'spring', readingId: rd.id, reading: rd, words: ws, bandRelaxed: relaxed, hasApply: (rd.apply || []).length > 0 };
   }
   function coreRun(act) {
     var ws = act.wordIds.map(function (id) { return D.byId[id]; }).filter(Boolean);
@@ -349,6 +352,7 @@
       var run = readingRun(rd), p = runProgress(run), nc = run.words.filter(function (w) { return w.type === 'core'; }).length;
       grid.appendChild(el('div', { class: 'card set-card', data: { theme: rd.theme || 'spring' } }, [
         el('div', { class: 'card-body' }, [el('h3', { text: rd.title }), el('div', { class: 'dim', text: (rd.topic || '') + (rd.book ? ' · ' + rd.book : '') }),
+          run.bandRelaxed ? el('div', { class: 'dim', text: 'Bộ này ít từ nên học đủ tất cả các từ.' }) : null,
           el('div', { class: 'chips' }, [chip('core', nc), chip('topic', run.words.length - nc)]),
           el('div', { class: 'prog' }, [el('i', { style: 'width:' + pct(p.done, p.total) + '%' })]),
           el('div', { class: 'dim', text: 'Đã xong ' + p.done + '/' + p.total + ' cấp' })]),
