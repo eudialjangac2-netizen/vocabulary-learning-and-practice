@@ -24,7 +24,10 @@
     return ps;
   }
   function inScope(rd) { return userPrograms().indexOf(rd.program) >= 0 && rd.branch !== 'class'; }
-  function scopedCore() { return D.coreWords({ programs: userPrograms() }); }
+  function scopedCore() {
+    var ws = D.coreWords({ programs: userPrograms() });
+    return App.user && !App.user.teacher && V.Assign ? V.Assign.filter(ws, userPrograms()) : ws;   // học sinh chỉ thấy từ lớp mình được giao
+  }
   function progLabel(run) { return run.reading ? run.reading.program : userPrograms().join(';'); }
   function stopCurrent() { if (App.current) { App.current.aborted = true; App.current = null; } V.Audio.stop(); }
 
@@ -291,7 +294,7 @@
     if (r.state === 'ok') {
       var j = r.j;
       user = j.role === 'teacher'
-        ? { name: j.name || nm, classCode: 'GV', teacher: true, programs: j.programs && j.programs.length ? j.programs : D.PROGRAMS.slice() }
+        ? { name: j.name || nm, classCode: 'GV', teacher: true, programs: j.programs && j.programs.length ? j.programs : D.PROGRAMS.slice(), classes: j.classes || [], auth: { teacher: nm, password: cd } }
         : { name: nm, classCode: String(j.classCode || cd).toUpperCase(), teacher: false, program: j.program || 'IELTS' };
     } else if (r.state === 'bad') { errEl.textContent = 'Mã lớp chưa đúng. Hỏi giáo viên nhé.'; return; }
     else {
@@ -305,12 +308,13 @@
   function start(user) {
     App.user = user; S.init(user);
     App.opts.unlockAll = !!user.teacher;
+    var assignP = (!user.teacher && V.Assign && CFG().webhookUrl && user.classCode) ? V.Assign.loadForStudent(user.classCode).catch(function () { return false; }) : Promise.resolve(false);
     if (user.teacher || /[?&]debug=1/.test(location.search)) V.debug = V.debug || {};
     document.body.classList.toggle('is-student', !user.teacher);
     whoEl.textContent = (user.teacher ? '👩‍🏫 ' : '🙂 ') + user.name + (user.teacher ? ' (giáo viên)' : '');
     homeBtn.hidden = false;
     V.Logger.flush();
-    S.pull().then(function () { route(); });
+    Promise.all([S.pull(), assignP]).then(function () { route(); });
   }
   function logout() { stopCurrent(); try { sessionStorage.removeItem('vocab.session'); } catch (e) { /* bỏ qua */ } App.user = null; location.hash = ''; viewLogin(); }
 
@@ -548,6 +552,9 @@
       el('label', { class: 'fchk' }, [cb1, ' Mở khoá mọi cấp (bỏ khoá tuần tự)']), el('label', { class: 'fchk' }, [cb2, ' Hiện đáp án đúng (gợi ý màu / chữ mờ)']),
       el('p', { class: 'dim', text: 'Kết quả làm bằng tài khoản giáo viên được ghi vào Sheet với tiền tố [TEST] và không ảnh hưởng tiến độ học sinh.' }),
       el('button', { class: 'btn warn small', type: 'button', text: 'Xoá tiến độ thử của tài khoản giáo viên', onclick: function () { if (confirm('Xoá toàn bộ tiến độ thử?')) { S.reset(); alert('Đã xoá.'); } } })]));
+    // chọn từ / giao từ / xuất Word
+    wrap.appendChild(V.Assign.panel({ programs: userPrograms(), auth: App.user.auth, classes: (App.user.classes || []).filter(function (c) { return userPrograms().indexOf(c.program) >= 0; }),
+      exportFn: V.Export ? function (pk) { V.Export.dialog(pk, App.user.auth); } : null }));
     // kiểm tra dữ liệu
     var W = D.warnings, ne = W.filter(function (x) { return x.level === 'error'; }).length, nw = W.length - ne;
     var list = el('ul', { class: 'warn-list' });
