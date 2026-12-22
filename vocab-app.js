@@ -100,6 +100,7 @@
     }
     if (L.coreOnly) {
       var core = ws.filter(function (w) { return w.type === 'core'; });
+      if (key === 'copy') return core.filter(function (w) { return !!w.exNew; }).map(function (w) { return w.id; });
       if (key === 'app1') return core.filter(function (w) { return !!Act.util.qSentence(w); }).map(function (w) { return w.id; });
       if (run.kind === 'reading' && run.hasApply) {            // từ nào có chỗ trống trong đoạn văn của CẤP này
         var ai = applyIds(run, key); return core.filter(function (w) { return ai[w.id]; }).map(function (w) { return w.id; });
@@ -112,6 +113,7 @@
   function avail(run, key) {
     var L = Act.LEVELS[key];
     if (L.needs === 'reading' && !(run.kind === 'reading' && run.reading && (run.reading.text || []).length)) return { ok: false, reason: 'Cần bài đọc (không có trong chế độ này)' };
+    if (L.needs === 'apply' && !(run.kind === 'reading' && run.hasApply)) return { ok: false, reason: 'Bộ này chưa có đoạn văn vận dụng' };
     if (key === 'rev') return { ok: true };
     if (!idsFor(run, key, 'both').length) return { ok: false, reason: L.coreOnly ? 'Chưa có từ core kèm câu ví dụ mới' : 'Không có từ' };
     return { ok: true };
@@ -141,7 +143,7 @@
     var done = order.filter(function (k) { return lvDone(run, k); }).length;
     return { done: done, total: order.length };
   }
-  function levelLabel(run, key) { return ((run.kind === 'core' || run.kind === 'test') && Act.CORE_LABELS[key]) || Act.LEVELS[key].label; }
+  function levelLabel(run, key) { return ((run.kind === 'core' || run.kind === 'test' || (run.kind === 'reading' && !run.hasApply)) && Act.CORE_LABELS[key]) || Act.LEVELS[key].label; }
 
   /* ---------------- ghi Sheet ---------------- */
   function logLevel(event, run, key, scope, d) {
@@ -410,7 +412,7 @@
     wrap.appendChild(el('details', { class: 'panel wl-box' }, [el('summary', { text: 'Xem danh sách ' + run.words.length + ' từ của bộ này' }), tb]));
     var order = levelList(run), cur = 0;
     [1, 2].forEach(function (g) {
-      var keys = order.filter(function (k) { return Act.LEVELS[k].group === g; });
+      var keys = order.filter(function (k) { return Act.LEVELS[k].group === g && !(Act.LEVELS[k].needs === 'apply' && !avail(run, k).ok); });
       wrap.appendChild(el('h2', { class: 'grp', text: g === 1 ? 'Buổi 1 · Làm quen từ' : 'Buổi 2 · Ôn lại và vận dụng' }));
       if (g === 2) wrap.appendChild(el('p', { class: 'dim grp-note', text: 'Nên học buổi 2 sau buổi 1 vài giờ hoặc vào hôm sau để nhớ lâu hơn.' }));
       keys.forEach(function (k) { wrap.appendChild(levelRow(run, k)); });

@@ -940,6 +940,8 @@
     app3: 'Vận dụng 2 · Tìm và sửa lỗi dùng từ trong câu',
     app4: 'Vận dụng 3 · Cloze từng câu (gợi ý đồng nghĩa)'
   };
-  Act.LEVEL_ORDER = { reading: ['fc', 'rec1', 'rec1b', 'rec2', 'cmp1', 'cmp2', 'rev', 'app1', 'app2', 'app3', 'app4'], core: ['fc', 'rec2', 'cmp1', 'cmp2', 'rev', 'app1', 'app3', 'app4'], test: ['fc', 'rec2', 'cmp1', 'cmp2', 'app1', 'app3', 'app4'] };
+  // Buổi 1: fc, copy, rec1, rec1b, rec2, cmp1, cmp2 · Buổi 2: bub, cmp3, app1–app4. Cấp 'rev' chỉ còn dùng cho mục "Ôn cách quãng" ở trang chủ.
+  // app2 (đoạn văn) chỉ hiện ở bài Reading CÓ đoạn vận dụng; bộ không có đoạn văn thì bỏ app2 (trùng app1 ở chế độ câu).
+  Act.LEVEL_ORDER = { reading: ['fc', 'copy', 'rec1', 'rec1b', 'rec2', 'cmp1', 'cmp2', 'bub', 'cmp3', 'app1', 'app2', 'app3', 'app4'], core: ['fc', 'copy', 'rec2', 'cmp1', 'cmp2', 'bub', 'cmp3', 'app1', 'app3', 'app4'], test: ['fc', 'copy', 'rec2', 'cmp1', 'cmp2', 'bub', 'cmp3', 'app1', 'app3', 'app4'] };
   Act.util = { qM2W: qM2W, qW2M: qW2M, qSentence: qSentence, formOptions: formOptions, splitBatches: splitBatches, passageBlocks: passageBlocks, sentenceBlocks: sentenceBlocks, passagePlan: passagePlan };
 })(window);

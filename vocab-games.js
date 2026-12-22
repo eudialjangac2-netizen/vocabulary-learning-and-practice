@@ -1,9 +1,11 @@
 /* ============================================================
-   vocab-games.js — Hai trò chơi luyện nghe – chính tả:
-   • Bóng bay (bub): audio đọc lặp một từ, bấm đúng bóng chứa từ đó
-   • Chép từ (copyA / copyB): audio đọc lặp, học sinh gõ lại. Mức A: luôn thấy mẫu. Mức B: nhìn – nhớ – gõ (mẫu ẩn sau vài giây)
-   Quy tắc chung: phải bấm "Sẵn sàng" trước mỗi mục · audio lặp đến khi nộp / bấm đúng · mục sai không làm lại ngay mà xếp lại sau 3–4 mục
-   (tối đa 2 lần, rồi hiện đáp án) · điểm tính theo ĐÚNG NGAY LẦN ĐẦU (mức đạt 80%, chỉ làm lại từ sai — do vòng chạy chung xử lý).
+   vocab-games.js — Các cấp nghe – chép – gõ (cơ chế "chơi"):
+   • Chép cụm và câu (copy, buổi 1, core): chép cụm đáng học rồi câu chứa cụm; mẫu luôn hiện, âm thanh đọc MỘT lần
+   • Nhận biết 2 · Nghe và viết (rec2, buổi 1): audio đọc lặp đến khi nộp; phải bấm "Sẵn sàng" trước mỗi mục;
+     mục sai xếp lại sau 3–4 mục (tối đa 2 lần, rồi hiện đáp án)
+   • Game bóng bay (bub, buổi 2, bắt buộc): audio đọc lặp, bóng chứa từ bay lên từng 1–2 quả, bấm đúng quả
+   • Thông hiểu 3 · Nhìn nghĩa gõ từ (cmp3, buổi 2): từ core gõ từ nghĩa; từ topic sắp xếp lại chữ cái (có nghĩa Việt – Anh)
+   Điểm tính theo ĐÚNG NGAY LẦN ĐẦU (mức đạt 80%, chỉ làm lại từ sai — do vòng chạy chung xử lý).
    ============================================================ */
 (function (global) {
   'use strict';
@@ -11,7 +13,8 @@
   function CFG() { return V.CONFIG; }
   function G() {
     var g = CFG().games || {};
-    return { gapMs: g.gapMs || 1400, loopCap: g.loopCap || 8, hideWord: g.hideWord || [3000, 5000], bubbles: g.bubbles || 9, requeueMax: g.requeueMax == null ? 2 : g.requeueMax, sentences: g.sentences !== false };
+    return { gapMs: g.gapMs || 1400, loopCap: g.loopCap || 8, bubbles: g.bubbles || 8, requeueMax: g.requeueMax == null ? 2 : g.requeueMax,
+      rise: g.rise || 8, spawnMs: g.spawnMs || 0, copyGiveUp: g.copyGiveUp || 3 };
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function clear(n) { n.innerHTML = ''; }
@@ -43,28 +46,31 @@
   }
 
   /* ---------- hàng đợi: sai thì xếp lại sau 3–4 mục ---------- */
-  async function runQueue(ctx, items, label, runItem) {
+  // o.readyEach === false: chỉ hỏi "Sẵn sàng" ở mục đầu tiên. ok của từ = cuối cùng làm đúng (đúng ngay lần đầu do vòng chạy chung tính qua wrong).
+  async function runQueue(ctx, items, label, runItem, o) {
+    o = o || {};
     var per = {}, queue = U.shuffle(items), total = items.length, done = 0, g = G();
     items.forEach(function (it) { if (!per[it.w.id]) per[it.w.id] = { wrong: 0, ok: true }; it.fails = 0; it.requeues = 0; });
     var first = true;
     while (queue.length && !ctx.aborted) {
       var it = queue.shift();
-      await ready(ctx, label, done, total, first, it); first = false;
+      if (o.readyEach !== false || first) await ready(ctx, label, done, total, first, it, o);
+      first = false;
       if (ctx.aborted) break;
       var r = await runItem(it, done, total);
       if (ctx.aborted) break;
-      if (r.ok) { done++; if (it.fails === 0) { /* đúng ngay lần đầu */ } else done += 0; continue; }
-      per[it.w.id].wrong++; if (it.fails === 0) per[it.w.id].ok = false;
+      if (r.ok) { done++; continue; }
+      per[it.w.id].wrong++;
       it.fails++;
       if (it.requeues < g.requeueMax) {
         it.requeues++;
         var pos = queue.length >= 4 ? 3 + (U.rand() < 0.5 ? 1 : 0) : queue.length;
         queue.splice(pos, 0, it); total++;
-      } else done++;
+      } else { per[it.w.id].ok = false; done++; }
     }
     return per;
   }
-  function ready(ctx, label, i, n, firstEver, it) {
+  function ready(ctx, label, i, n, firstEver, it, o) {
     return new Promise(function (resolve) {
       clear(ctx.stage);
       var b = el('button', { class: 'btn primary big', type: 'button', id: 'game-ready', text: '▶ Sẵn sàng', onclick: function () { document.removeEventListener('keydown', onKey); resolve(); } });
@@ -72,79 +78,205 @@
       document.addEventListener('keydown', onKey);
       ctx.stage.appendChild(el('div', { class: 'q-card game-ready' }, [head(label, i, n),
         el('div', { class: 'qprompt' }, [
-          el('p', { text: it && it.kind === 'sent' ? 'Mục tiếp theo là một CÂU.' : 'Chuẩn bị nghe và làm mục tiếp theo.' }),
+          el('p', { text: (o && o.readyText) || 'Chuẩn bị nghe và làm mục tiếp theo.' }),
           el('p', { class: 'dim small', text: 'Âm thanh sẽ tự đọc lặp lại cho đến khi bạn làm xong. Hãy đeo tai nghe hoặc tìm chỗ yên tĩnh trước khi bấm.' }),
           firstEver ? el('p', { class: 'dim small', text: 'Từ nào làm sai sẽ quay lại sau vài mục nữa — không phải làm lại ngay.' }) : null]), b]));
       b.focus();
     });
   }
   function playerFor(it) {
-    return function () { return it.kind === 'sent' ? V.Audio.speak(it.text, { rate: CFG().audio.dictationRate }) : V.Audio.play(it.w, { rate: CFG().audio.dictationRate }); };
+    return function () { return it.kind === 'word' ? V.Audio.play(it.w, { rate: CFG().audio.dictationRate }) : V.Audio.speak(it.text, { rate: CFG().audio.dictationRate }); };
+  }
+  function silentHint(loop, holderEl, w) {
+    setTimeout(function () { if (loop.silent && holderEl && holderEl.isConnected) holderEl.textContent = 'Gợi ý: nghĩa tiếng Việt — ' + (w.vi || ''); }, 2500);
   }
 
-  /* ============ Chép từ ============ */
-  function stripMarks(s) { return String(s || '').replace(/\[\[([^\]@]+)(?:@[^\]]*)?\]\]/g, '$1'); }
-  function norm(s) { return U.cleanAns ? U.cleanAns(s) : String(s).toLowerCase().trim(); }
-  function normSent(s) { return String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/[.,!?;:"()]/g, ' ').replace(/\s+/g, ' ').trim(); }
-  function copyItems(ctx) {
-    var items = [];
-    ctx.words.forEach(function (w) {
-      items.push({ w: w, kind: 'word', text: w.word });
-      if (G().sentences && w.type === 'core') { var ex = U.exList(w); if (ex.length) items.push({ w: w, kind: 'sent', text: stripMarks(ex[Math.floor(U.rand() * ex.length)]) }); }
-    });
-    return items;
-  }
-  function check(it, typed) {
-    if (it.kind === 'sent') return normSent(typed) === normSent(it.text);
-    return U.checkAnswer(typed, it.text, it.w) === 'ok';
-  }
-  function copyOne(ctx, it, i, n, hide) {
+  /* ============ Nhận biết 2 · Nghe và viết (đọc lặp) ============ */
+  function dictLoopOne(ctx, it, i, n) {
     return new Promise(function (resolve) {
       clear(ctx.stage);
-      var sentence = it.kind === 'sent', g = G();
-      var sample = el('div', { class: 'copy-sample' + (sentence ? ' sent' : ''), id: 'copy-sample', text: it.text });
-      var note = el('div', { class: 'dim small', id: 'copy-note' });
-      var input = sentence ? el('textarea', { rows: 3, class: 'dict-in copy-in' }) : el('input', { type: 'text', class: 'dict-in copy-in' });
-      [['autocomplete', 'off'], ['autocapitalize', 'none'], ['autocorrect', 'off'], ['spellcheck', 'false'], ['aria-label', sentence ? 'Gõ lại câu' : 'Gõ lại từ']].forEach(function (a) { input.setAttribute(a[0], a[1]); });
-      var submit = el('button', { class: 'btn primary', type: 'button', id: 'copy-submit', text: 'Nộp' });
-      var fb = el('div', { class: 'fb', role: 'status' }), next = el('button', { class: 'btn primary', type: 'button', text: 'Tiếp tục →', hidden: true });
-      var holder = el('div', { class: 'loop-holder' }), locked = false, timer = null;
-      var loop = startLoop(ctx, playerFor(it), holder);
-      function end(ok) { clearTimeout(timer); document.removeEventListener('keydown', onKey); loop.stop(); resolve({ ok: ok }); }
-      function doSubmit() {
-        if (locked) return; var v = input.value.trim(); if (!v || input.disabled) return;
-        locked = true; loop.stop(); input.disabled = true; submit.hidden = true; sample.style.visibility = 'visible'; note.textContent = '';
-        if (check(it, v)) { fb.className = 'fb good'; fb.textContent = '✓ Chính xác!'; setTimeout(function () { end(true); }, CFG().ui.advanceMs); return; }
+      var w = it.w;
+      if (V.debug) V.debug.dict = w;
+      var input = el('input', { type: 'text', class: 'dict-in', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Gõ từ bạn nghe được', placeholder: V.state.showAnswers ? w.word : 'Gõ từ/cụm bạn nghe được' });
+      var fb = el('div', { class: 'fb', role: 'status' }), hintEl = el('div', { class: 'dim small', id: 'silent-hint' });
+      var check = el('button', { class: 'btn primary', type: 'button', text: 'Kiểm tra' });
+      var next = el('button', { class: 'btn primary', type: 'button', text: 'Tiếp tục →', hidden: true });
+      var holder = el('div', { class: 'loop-holder' }), loop = startLoop(ctx, playerFor(it), holder), locked = false;
+      function end(ok) { document.removeEventListener('keydown', onKey); loop.stop(); resolve({ ok: ok }); }
+      function submit() {
+        if (locked) return;
+        var v = input.value.trim(); if (!v) return;
+        locked = true; loop.stop(); input.disabled = true; check.hidden = true;
+        var r = U.checkAnswer(v, w.word, w);
+        if (r === 'ok') { fb.className = 'fb good'; fb.textContent = '✓ Chính xác!'; setTimeout(function () { end(true); }, CFG().ui.advanceMs); return; }
         fb.className = 'fb bad';
-        fb.innerHTML = '✗ Chưa đúng.<div class="explain">Đáp án: <b>' + esc(it.text) + '</b><br>Bạn gõ: ' + esc(v) + (it.w.vi ? '<br><span class="vi">' + esc(it.w.vi) + '</span>' : '') + '</div>';
+        var msg = r === 'near' ? '≈ Gần đúng! Bạn sai 1 chữ cái.' : r === 'form' ? '≈ Đúng từ nhưng sai dạng từ.' : '✗ Chưa đúng.';
+        fb.innerHTML = msg + '<div class="explain">Đáp án: <b>' + esc(w.word) + '</b> ' + esc(w.ipa || '') + '<br><span class="vi">' + esc(w.vi) + '</span><br><span class="dim small">Từ này sẽ quay lại sau vài mục nữa.</span></div>';
         next.hidden = false; next.focus(); next.onclick = function () { end(false); };
       }
-      function onKey(e) { if (e.key === 'Enter' && !(sentence && e.shiftKey)) { e.preventDefault(); if (!locked) doSubmit(); else if (!next.hidden) next.click(); } }
-      submit.onclick = doSubmit; document.addEventListener('keydown', onKey);
-      var prompt = el('div', { class: 'qprompt' }, [
-        el('div', { class: 'small', text: hide ? 'Nhìn kỹ rồi ghi nhớ — mẫu sẽ ẩn đi. Sau đó gõ lại.' : 'Nghe và gõ lại đúng như mẫu.' }),
-        el('div', { class: 'dim small', text: sentence ? 'Không phân biệt chữ hoa/thường và dấu câu.' : 'Không phân biệt chữ hoa/thường; chấp nhận chính tả Anh/Mỹ.' }), sample, note, holder]);
-      ctx.stage.appendChild(el('div', { class: 'q-card dict copy' }, [head(hide ? 'Chép từ · Mức B' : 'Chép từ · Mức A', i, n), prompt, input, submit, fb, next]));
-      if (hide) {
-        input.disabled = true; var ms = sentence ? Math.min(14000, Math.max(5000, 2500 + 700 * it.text.split(/\s+/).length)) : Math.min(g.hideWord[1], Math.max(g.hideWord[0], 2000 + 150 * it.text.length));
-        var t0 = Date.now();
-        (function tick() {
-          if (locked) return;
-          var rest = ms - (Date.now() - t0);
-          if (rest > 0) { note.textContent = 'Mẫu ẩn sau ' + Math.ceil(rest / 1000) + ' giây…'; timer = setTimeout(tick, Math.min(250, rest)); }
-          else { sample.style.visibility = 'hidden'; note.textContent = 'Mẫu đã ẩn — gõ lại từ trí nhớ.'; input.disabled = false; input.focus(); }
-        })();
-      } else input.focus();
+      function onKey(e) { if (e.key === 'Enter') { if (!locked) submit(); else if (!next.hidden) next.click(); } }
+      check.onclick = submit; document.addEventListener('keydown', onKey);
+      ctx.stage.appendChild(el('div', { class: 'q-card dict' }, [head('Nhận biết 2 · Nghe và viết', i, n),
+        el('div', { class: 'qprompt' }, [el('div', { class: 'small', text: 'Nghe và gõ lại từ hoặc cụm từ bạn nghe được. Âm thanh tự đọc lặp lại cho đến khi bạn bấm Kiểm tra.' }),
+          el('div', { class: 'small dim', text: 'Chấp nhận chính tả Anh/Mỹ; không phân biệt chữ hoa/thường.' }), holder, hintEl]),
+        input, check, fb, next]));
+      input.focus(); silentHint(loop, hintEl, w);
     });
   }
-  function copyLevel(hide) {
-    return async function (ctx) {
-      var items = copyItems(ctx);
-      return runQueue(ctx, items, hide ? 'Chép từ · Mức B' : 'Chép từ · Mức A', function (it, i, n) { return copyOne(ctx, it, i, n, hide); });
-    };
-  }
+  Act.dictation = async function (ctx) {
+    var items = ctx.words.map(function (w) { return { w: w, kind: 'word', text: w.word }; });
+    return runQueue(ctx, items, 'Nhận biết 2 · Nghe và viết', function (it, i, n) { return dictLoopOne(ctx, it, i, n); }, { readyText: 'Chuẩn bị nghe và viết từ tiếp theo.' });
+  };
 
-  /* ============ Bóng bay ============ */
+  /* ============ Chép cụm và câu ============ */
+  function marksHtml(s) {       // [[form]] → <b>form</b>
+    var out = '', pos = 0, re = /\[\[([^\]@]+)(?:@[^\]]*)?\]\]/g, m;
+    while ((m = re.exec(s))) { out += esc(s.slice(pos, m.index)) + '<b>' + esc(m[1]) + '</b>'; pos = m.index + m[0].length; }
+    return out + esc(s.slice(pos));
+  }
+  function stripMarks(s) { return String(s || '').replace(/\[\[([^\]@]+)(?:@[^\]]*)?\]\]/g, '$1'); }
+  function normSent(s) { return String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/[.,!?;:"()]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  // Kế hoạch chép của một từ: [cụm 1, (cụm 2,) câu …]. Câu của cụm 1 = ex_new; cụm 2 dùng chung câu đó nếu câu đã chứa cụm 2, ngược lại dùng ex_new2.
+  U.copyPlan = function (w) {
+    var out = [], s1 = w.exNew || '', s2 = w.exNew2 || '', c1 = (w.chunk || '').trim(), c2 = (w.chunk2 || '').trim();
+    if (!s1) return out;
+    function chunk(c, tag) { return { w: w, kind: 'chunk', text: c, html: esc(c), tag: tag }; }
+    function sent(s) { return { w: w, kind: 'sent', text: stripMarks(s), html: marksHtml(s), tag: 'Câu' }; }
+    if (!c1 && c2) { c1 = c2; c2 = ''; }
+    if (c1) out.push(chunk(c1, c2 ? 'Cụm 1' : 'Cụm'));
+    if (c1 && c2 && U.chunkHolds(s1, c2)) { out.push(chunk(c2, 'Cụm 2')); out.push(sent(s1)); }
+    else {
+      out.push(sent(s1));
+      if (c2) { out.push(chunk(c2, 'Cụm 2')); if (s2) out.push(sent(s2)); }
+    }
+    return out;
+  };
+  // so sánh từng từ (giữ nguyên chữ hoa/thường và dấu câu để hiển thị); trả về HTML tô màu chỗ khác nhau
+  function words(s) { return String(s || '').trim().split(/\s+/).filter(Boolean); }
+  function key(t) { return normSent(t); }
+  function diffHtml(typed, expected) {
+    var T = words(typed), E = words(expected), tbl = [], i, j;
+    for (i = 0; i <= T.length; i++) { tbl.push([]); for (j = 0; j <= E.length; j++) tbl[i].push(0); }
+    for (i = T.length - 1; i >= 0; i--) for (j = E.length - 1; j >= 0; j--)
+      tbl[i][j] = key(T[i]) === key(E[j]) ? tbl[i + 1][j + 1] + 1 : Math.max(tbl[i + 1][j], tbl[i][j + 1]);
+    var tOut = [], eOut = [];
+    i = 0; j = 0;
+    while (i < T.length && j < E.length) {
+      if (key(T[i]) === key(E[j])) { tOut.push(esc(T[i])); eOut.push(esc(E[j])); i++; j++; }
+      else if (tbl[i + 1][j] >= tbl[i][j + 1]) { tOut.push('<s>' + esc(T[i]) + '</s>'); i++; }
+      else { eOut.push('<mark>' + esc(E[j]) + '</mark>'); j++; }
+    }
+    while (i < T.length) { tOut.push('<s>' + esc(T[i++]) + '</s>'); }
+    while (j < E.length) { eOut.push('<mark>' + esc(E[j++]) + '</mark>'); }
+    return '<div class="diff">Mẫu: ' + eOut.join(' ') + '</div><div class="diff">Bạn gõ: ' + (tOut.join(' ') || '<i>(trống)</i>') + '</div>';
+  }
+  U.diffHtml = diffHtml;
+  function copyOne(ctx, it, i, n) {
+    return new Promise(function (resolve) {
+      clear(ctx.stage);
+      var w = it.w, sentence = it.kind === 'sent', wrong = 0, locked = false, g = G();
+      var sample = el('div', { class: 'copy-sample' + (sentence ? ' sent' : ''), id: 'copy-sample', html: it.html });
+      var input = sentence ? el('textarea', { rows: 2, class: 'dict-in copy-in' }) : el('input', { type: 'text', class: 'dict-in copy-in' });
+      [['autocomplete', 'off'], ['autocapitalize', 'none'], ['autocorrect', 'off'], ['spellcheck', 'false'], ['aria-label', sentence ? 'Gõ lại câu' : 'Gõ lại cụm']].forEach(function (a) { input.setAttribute(a[0], a[1]); });
+      var submit = el('button', { class: 'btn primary', type: 'button', id: 'copy-submit', text: 'Nộp' });
+      var replay = el('button', { class: 'btn ghost small', type: 'button', id: 'copy-replay', text: '🔊 Nghe lại', onclick: function () { V.Audio.speak(it.text, { rate: CFG().audio.dictationRate }); input.focus(); } });
+      var fb = el('div', { class: 'fb', role: 'status' }), skip = el('button', { class: 'btn ghost small', type: 'button', id: 'copy-skip', text: 'Bỏ qua mục này →', hidden: true });
+      function end(skipped) { document.removeEventListener('keydown', onKey); V.Audio.stop(); resolve({ wrong: wrong, skipped: !!skipped }); }
+      function doSubmit() {
+        if (locked) return; var v = input.value.trim(); if (!v) return;
+        if (normSent(v) === normSent(it.text)) {
+          locked = true; input.disabled = true; submit.hidden = true; replay.hidden = true;
+          fb.className = 'fb good'; fb.textContent = '✓ Chính xác!'; setTimeout(function () { end(false); }, CFG().ui.advanceMs); return;
+        }
+        wrong++;
+        fb.className = 'fb bad';
+        fb.innerHTML = '✗ Chưa đúng — chỗ khác nhau được tô màu. Gõ lại nhé.<div class="explain">' + diffHtml(v, it.text) + '</div>';
+        input.value = ''; input.focus();
+        if (wrong >= g.copyGiveUp) skip.hidden = false;
+      }
+      function onKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSubmit(); } }
+      submit.onclick = doSubmit; skip.onclick = function () { locked = true; end(true); }; document.addEventListener('keydown', onKey);
+      var prompt = el('div', { class: 'qprompt' }, [
+        el('div', { class: 'copy-tag' }, [el('span', { class: 'chip chip-core', text: it.tag }), ' ', el('span', { class: 'dim small', text: w.word + (w.pos ? ' (' + w.pos + ')' : '') + ' — ' + (w.vi || '') })]),
+        el('div', { class: 'small', text: sentence ? 'Chép lại cả câu (không phân biệt chữ hoa/thường và dấu câu):' : 'Chép lại cụm từ:' }), sample, el('div', { class: 'row' }, [replay])]);
+      ctx.stage.appendChild(el('div', { class: 'q-card dict copy' }, [head('Chép cụm và câu', i, n), prompt, input, submit, fb, skip]));
+      input.focus();
+      V.Audio.speak(it.text, { rate: CFG().audio.dictationRate });      // đọc MỘT lần (có nút nghe lại)
+    });
+  }
+  Act.copy = async function (ctx) {
+    var per = {}, items = [];
+    U.shuffle(ctx.words).forEach(function (w) { per[w.id] = { wrong: 0, ok: true }; U.copyPlan(w).forEach(function (it) { items.push(it); }); });
+    for (var i = 0; i < items.length; i++) {
+      if (ctx.aborted) break;
+      var r = await copyOne(ctx, items[i], i, items.length), p = per[items[i].w.id];
+      p.wrong += r.wrong; if (r.skipped) p.ok = false;
+    }
+    return per;
+  };
+
+  /* ============ Thông hiểu 3 · Nhìn nghĩa gõ từ (core) / sắp xếp chữ cái (topic) ============ */
+  function scrambleWord(word) {
+    return String(word).split(/(\s+|-)/).map(function (tok) {
+      if (!/^[A-Za-z]{3,}$/.test(tok)) return tok;
+      var a = tok.toLowerCase().split(''), out, tries = 0, uniq = {}; a.forEach(function (c) { uniq[c] = 1; });
+      do { out = U.shuffle(a.slice()).join(''); tries++; } while (out === tok.toLowerCase() && tries < 40 && Object.keys(uniq).length > 1);
+      return out;
+    }).join('');
+  }
+  U.scramble = scrambleWord;
+  function typeOne(ctx, w, i, n) {
+    return new Promise(function (resolve) {
+      clear(ctx.stage);
+      var topic = w.type === 'topic';
+      if (V.debug) V.debug.recall = w;
+      var input = el('input', { type: 'text', class: 'dict-in', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Gõ từ tiếng Anh', placeholder: V.state.showAnswers ? w.word : 'Gõ từ/cụm tiếng Anh' });
+      var fb = el('div', { class: 'fb', role: 'status' }), check = el('button', { class: 'btn primary', type: 'button', text: 'Kiểm tra' });
+      var next = el('button', { class: 'btn primary', type: 'button', text: 'Tiếp tục →', hidden: true }), locked = false;
+      function end(ok) { document.removeEventListener('keydown', onKey); resolve({ ok: ok }); }
+      function submit() {
+        if (locked) return; var v = input.value.trim(); if (!v) return;
+        locked = true; input.disabled = true; check.hidden = true;
+        var r = U.checkAnswer(v, w.word, w);
+        if (r === 'ok') { fb.className = 'fb good'; fb.textContent = '✓ Chính xác!'; setTimeout(function () { end(true); }, CFG().ui.advanceMs); return; }
+        fb.className = 'fb bad';
+        var msg = r === 'near' ? '≈ Gần đúng! Bạn sai 1 chữ cái.' : r === 'form' ? '≈ Đúng từ nhưng sai dạng từ.' : '✗ Chưa đúng.';
+        fb.innerHTML = msg + '<div class="explain">Đáp án: <b>' + esc(w.word) + '</b> ' + esc(w.ipa || '') + '<br><span class="vi">' + esc(w.vi) + '</span></div>';
+        next.hidden = false; next.focus(); next.onclick = function () { end(false); };
+      }
+      function onKey(e) { if (e.key === 'Enter') { if (!locked) submit(); else if (!next.hidden) next.click(); } }
+      check.onclick = submit; document.addEventListener('keydown', onKey);
+      var meaning = el('div', { class: 'recall-vi' }, [el('span', { class: 'vi', text: w.vi }), w.pos ? el('span', { class: 'pos', text: w.pos }) : null]);
+      var enLine = w.en ? el('div', { class: 'small dim recall-en', text: 'Nghĩa tiếng Anh: ' + w.en }) : null;
+      var prompt;
+      if (topic) {
+        var tiles = el('div', { class: 'scr-tiles', id: 'scr-tiles', 'aria-label': 'Các chữ cái bị xáo trộn' });
+        scrambleWord(w.word).toUpperCase().split('').forEach(function (c) { tiles.appendChild(el('span', { class: /[A-Z]/.test(c) ? 'scr-l' : 'scr-gap', text: /\s/.test(c) ? '' : c })); });
+        prompt = el('div', { class: 'qprompt' }, [el('div', { class: 'small', text: 'Sắp xếp các chữ cái thành từ đúng, rồi gõ từ đó:' }), tiles, meaning, enLine,
+          el('div', { class: 'small dim', text: 'Không phân biệt chữ hoa/thường.' })]);
+      } else {
+        prompt = el('div', { class: 'qprompt' }, [el('div', { class: 'small', text: 'Nhìn nghĩa, gõ lại từ tiếng Anh:' }), meaning, enLine,
+          el('div', { class: 'small dim', text: 'Không phân biệt chữ hoa/thường; chấp nhận chính tả Anh/Mỹ.' })]);
+      }
+      ctx.stage.appendChild(el('div', { class: 'q-card dict recall' }, [el('div', { class: 'qhead' }, [el('span', { text: (topic ? 'Sắp xếp chữ cái' : 'Nhìn nghĩa, gõ từ') + ' · Câu ' + (i + 1) + '/' + n }),
+        el('div', { class: 'bar' }, [el('i', { style: 'width:' + Math.round(i / n * 100) + '%' })])]), prompt, input, check, fb, next]));
+      input.focus();
+    });
+  }
+  Act.cmp3 = async function (ctx) {
+    var ws = U.shuffle(ctx.words), per = {};
+    for (var i = 0; i < ws.length; i++) {
+      if (ctx.aborted) break;
+      var w = ws[i]; per[w.id] = { wrong: 0, ok: true };
+      var r = await typeOne(ctx, w, i, ws.length);
+      if (!r.ok) { per[w.id].wrong++; per[w.id].ok = false; }
+    }
+    return per;
+  };
+
+  /* ============ Bóng bay (Wordwall kiểu "quả bay") ============ */
+  // Phía trên: âm thanh đọc lặp từ cần tìm. Bóng bay lên từng 1–2 quả, mỗi quả chứa một từ của bộ; bấm đúng quả chứa từ được đọc.
+  // Bỏ lỡ bóng không phải lỗi (quả đúng sẽ bay lại); bấm sai = 1 lỗi và từ quay lại sau vài mục. Không có tim / game over.
   function similar(a, b) {     // càng nhỏ càng giống
     var x = String(a).toLowerCase(), y = String(b).toLowerCase(), d = U.lev ? U.lev(x, y) : Math.abs(x.length - y.length);
     var pre = 0; while (pre < x.length && pre < y.length && x[pre] === y[pre]) pre++;
@@ -160,54 +292,86 @@
       pool.forEach(function (o) { var k = o.word.toLowerCase(); if (!seen[k] && (!o.readings || !w.readings || o.readings.some(function (r) { var a = D.readingsById[r], b = D.readingsById[w.readings[0]]; return a && b && a.program === b.program; }))) { seen[k] = 1; extra.push(o); } });
       cand = cand.concat(best(extra, Math.max(5, n - 1) - cand.length));
     }
-    return U.shuffle([w].concat(cand));
+    return [w].concat(cand);
   }
+  var SPEEDS = { slow: ['🐢 Chậm', 1.35], mid: ['🚶 Vừa', 1], fast: ['🐇 Nhanh', 0.75] };
   function bubbleOne(ctx, it, i, n, listWords) {
     return new Promise(function (resolve) {
       clear(ctx.stage);
-      var w = it.w, bubbles = pickBubbles(w, listWords, ctx.pool || D.words), wrongSet = {}, nWrong = 0, finished = false, still = !!ctx.stillBubbles;
+      var w = it.w, g = G(), cands = pickBubbles(w, listWords, ctx.pool || D.words), distract = cands.slice(1);
+      var wrongSet = {}, nWrong = 0, finished = false, spawned = 0, lastLane = -1, timer = null;
+      if (ctx.stillBubbles == null) ctx.stillBubbles = !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      ctx.bubbleSpeed = ctx.bubbleSpeed || 'mid';
       var holder = el('div', { class: 'loop-holder' }), loop = startLoop(ctx, playerFor(it), holder);
       var hint = el('div', { class: 'bubble-hint dim', id: 'bubble-hint' });
-      var field = el('div', { class: 'bubble-field' + (still ? ' still' : ''), id: 'bubble-field' });
-      var stillBtn = el('button', { class: 'btn ghost small', type: 'button', text: still ? '🌊 Cho bóng trôi' : '⏸ Bóng đứng yên', onclick: function () { still = !still; ctx.stillBubbles = still; field.classList.toggle('still', still); this.textContent = still ? '🌊 Cho bóng trôi' : '⏸ Bóng đứng yên'; } });
+      var field = el('div', { class: 'bubble-field', id: 'bubble-field' });
+      var controls = el('div', { class: 'row bubble-ctl' });
+      function dur() { return g.rise * SPEEDS[ctx.bubbleSpeed][1]; }
       function showHint() { hint.textContent = (loop.silent || nWrong >= 3) ? 'Gợi ý: nghĩa tiếng Việt — ' + (w.vi || '') : ''; }
-      bubbles.forEach(function (b, k) {
-        var node = el('button', { type: 'button', class: 'bubble', 'data-word': b.word, text: b.word, style: 'animation-delay:' + ((k * 0.37) % 2.4).toFixed(2) + 's;animation-duration:' + (3 + (k % 4) * 0.6).toFixed(1) + 's' });
-        node.addEventListener('click', function () {
-          if (finished) return;
-          if (b.id === w.id) {
-            finished = true; node.classList.add('pop'); loop.stop();
-            hint.className = 'fb good'; hint.textContent = '✓ ' + w.word + ' — ' + (w.vi || '');
-            setTimeout(function () { resolve({ ok: nWrong === 0 }); }, CFG().ui.advanceMs + 500);
-          } else {
-            node.classList.remove('wobble'); void node.offsetWidth; node.classList.add('wobble', 'bad');
-            if (!wrongSet[b.id]) { wrongSet[b.id] = 1; nWrong++; }
-            if (nWrong >= 2) { var c = field.querySelector('[data-word="' + w.word.replace(/"/g, '\\"') + '"]'); if (c) c.classList.add('glow'); }
-            showHint();
-          }
+      function clickBubble(b, node) {
+        if (finished) return;
+        if (b.id === w.id) {
+          finished = true; clearTimeout(timer); node.classList.add('pop'); loop.stop();
+          Array.prototype.forEach.call(field.querySelectorAll('.bubble'), function (x) { if (x !== node) x.disabled = true; });
+          hint.className = 'fb good'; hint.textContent = '✓ Chính xác! ' + w.word + ' — ' + (w.vi || '');
+          setTimeout(function () { resolve({ ok: nWrong === 0 }); }, CFG().ui.advanceMs + 500);
+        } else {
+          node.classList.remove('wobble'); void node.offsetWidth; node.classList.add('wobble', 'bad');
+          if (!wrongSet[b.id]) { wrongSet[b.id] = 1; nWrong++; }
+          showHint(); markGlow();
+        }
+      }
+      function markGlow() { if (nWrong >= 2) Array.prototype.forEach.call(field.querySelectorAll('.bubble[data-id="' + w.id + '"]'), function (x) { x.classList.add('glow'); }); }
+      function makeBubble(b) {
+        var node = el('button', { type: 'button', class: 'bubble', 'data-word': b.word, 'data-id': b.id, text: b.word });
+        node.addEventListener('click', function () { clickBubble(b, node); });
+        return node;
+      }
+      function nextBubble() {          // quả đúng bay lại đều đặn: cứ 3 quả có 1 quả đúng (quả thứ 2 của mỗi bộ ba)
+        var pick = spawned % 3 === 1 ? w : distract[Math.floor(U.rand() * distract.length)];
+        spawned++; return pick;
+      }
+      function spawn() {
+        if (finished || ctx.aborted || !field.isConnected) return;
+        var b = nextBubble(), node = makeBubble(b), lane = Math.floor(U.rand() * 4);
+        if (lane === lastLane) lane = (lane + 1 + Math.floor(U.rand() * 3)) % 4; lastLane = lane;
+        var wrap = el('div', { class: 'bub-wrap', style: 'left:' + (6 + lane * 23) + '%;animation-duration:' + dur().toFixed(1) + 's' }, [node]);
+        field.appendChild(wrap); if (nWrong >= 2 && b.id === w.id) node.classList.add('glow');
+        setTimeout(function () { if (wrap.parentNode && !node.classList.contains('pop')) wrap.remove(); }, dur() * 1000 + 200);
+        timer = setTimeout(spawn, g.spawnMs || Math.round(dur() * 1000 / 2.2));
+      }
+      function startField() {
+        clearTimeout(timer); clear(field); spawned = 0;
+        field.className = 'bubble-field' + (ctx.stillBubbles ? ' still' : ' rising');
+        if (ctx.stillBubbles) U.shuffle(cands).forEach(function (b) { field.appendChild(makeBubble(b)); });     // chế độ đứng yên: tất cả bóng nằm sẵn
+        else timer = setTimeout(spawn, 250);
+        markGlow();
+      }
+      function drawControls() {
+        clear(controls);
+        controls.appendChild(el('button', { class: 'btn ghost small', type: 'button', id: 'bub-still', text: ctx.stillBubbles ? '🌊 Cho bóng bay' : '⏸ Bóng đứng yên', onclick: function () { ctx.stillBubbles = !ctx.stillBubbles; drawControls(); startField(); } }));
+        if (!ctx.stillBubbles) Object.keys(SPEEDS).forEach(function (k) {
+          controls.appendChild(el('button', { class: 'btn small ' + (ctx.bubbleSpeed === k ? 'primary' : 'ghost'), type: 'button', 'data-speed': k, text: SPEEDS[k][0], onclick: function () { ctx.bubbleSpeed = k; drawControls(); startField(); } }));
         });
-        field.appendChild(node);
-      });
+      }
       ctx.stage.appendChild(el('div', { class: 'q-card bubble-card' }, [head('Game bóng bay', i, n),
-        el('div', { class: 'qprompt' }, [el('div', { class: 'small', text: 'Nghe từ được đọc, rồi bấm đúng bóng chứa từ đó.' }), holder, hint]),
-        field, el('div', { class: 'row' }, [stillBtn])]));
+        el('div', { class: 'qprompt' }, [el('div', { class: 'small', text: 'Nghe từ được đọc, rồi bấm đúng quả bóng chứa từ đó khi nó bay qua.' }), holder, hint]),
+        field, controls]));
+      drawControls(); startField();
       setTimeout(showHint, 2500);
     });
   }
   Act.bubble = async function (ctx) {
     var listWords = ctx.words0 || ctx.words;
     var items = ctx.words.map(function (w) { return { w: w, kind: 'word', text: w.word }; });
-    return runQueue(ctx, items, 'Game bóng bay', function (it, i, n) { return bubbleOne(ctx, it, i, n, listWords); });
+    return runQueue(ctx, items, 'Game bóng bay', function (it, i, n) { return bubbleOne(ctx, it, i, n, listWords); }, { readyEach: false, readyText: 'Bóng sẽ bay lên từng quả. Nghe từ được đọc và bấm đúng quả bóng chứa từ đó.' });
   };
-  Act.copyA = copyLevel(false);
-  Act.copyB = copyLevel(true);
 
   /* ---------- đăng ký cấp ---------- */
-  Act.LEVELS.bub = { label: 'Nhận biết 3 · Game bóng bay: nghe và bấm đúng từ', short: 'Bóng bay', group: 1, fn: Act.bubble, optional: true, desc: 'Luyện nghe: từ được đọc lặp lại, bấm đúng bóng chứa từ đó. (Luyện thêm)' };
-  Act.LEVELS.copyA = { label: 'Chép từ · Mức A: nghe và chép theo mẫu', short: 'Chép A', group: 1, fn: Act.copyA, optional: true, desc: 'Mẫu luôn hiện; nghe đọc lặp lại và gõ lại từ / câu mẫu. (Luyện thêm)' };
-  Act.LEVELS.copyB = { label: 'Chép từ · Mức B: nhìn – nhớ – gõ', short: 'Chép B', group: 1, fn: Act.copyB, optional: true, desc: 'Mẫu hiện vài giây rồi ẩn; nghe và gõ lại từ trí nhớ. (Luyện thêm)' };
-  ['reading', 'core', 'test'].forEach(function (k) {
-    var o = Act.LEVEL_ORDER[k], i = o.indexOf('rec2');
-    if (i >= 0 && o.indexOf('bub') < 0) o.splice(i + 1, 0, 'bub', 'copyA', 'copyB');
-  });
+  Act.LEVELS.copy = { label: 'Chép cụm và câu · nghe và chép theo mẫu', short: 'Chép cụm/câu', group: 1, fn: Act.copy, coreOnly: true, desc: 'Chép lại cụm từ đáng học rồi câu chứa cụm (mẫu luôn hiện, âm thanh đọc một lần). Chú ý từ đi cùng từ nào.' };
+  Act.LEVELS.rec2.fn = Act.dictation;
+  Act.LEVELS.rec2.desc = 'Nghe từ/cụm (âm thanh đọc lặp lại cho đến khi bạn nộp) rồi viết lại. Từ sai quay lại sau vài mục.';
+  Act.LEVELS.bub = { label: 'Nhận biết 3 · Game bóng bay: nghe và bấm đúng từ', short: 'Bóng bay', group: 2, fn: Act.bubble, desc: 'Ôn lại tất cả các từ: nghe từ được đọc, bấm đúng quả bóng chứa từ đó khi nó bay lên.' };
+  Act.LEVELS.cmp3 = { label: 'Thông hiểu 3 · Nhìn nghĩa, gõ từ', short: 'Thông hiểu 3', group: 2, fn: Act.cmp3, desc: 'Từ core: nhìn nghĩa rồi gõ lại từ. Từ topic: sắp xếp các chữ cái bị xáo (có nghĩa Việt – Anh) rồi gõ từ.' };
+  Act.util.scrambleWord = scrambleWord;
 })(window);

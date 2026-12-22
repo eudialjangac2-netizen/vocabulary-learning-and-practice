@@ -299,7 +299,8 @@
     'ex_new': 'exNew', 'cau vi du moi': 'exNew', 'ex_new2': 'exNew2', 'cau vi du moi 2': 'exNew2', 'ex_new3': 'exNew3', 'cau vi du moi 3': 'exNew3', 'synonyms': 'synonyms', 'dong nghia': 'synonyms',
     'distractors': 'distractors', 'dap an nhieu': 'distractors', 'family': 'family', 'ho tu': 'family',
     'readings': 'readings', 'bai reading': 'readings', 'bai doc': 'readings', 'topic': 'topic', 'chu de': 'topic',
-    'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id'
+    'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id',
+    'chunk': 'chunk', 'cum chep': 'chunk', 'cum can chep 1': 'chunk', 'chunk2': 'chunk2', 'cum chep 2': 'chunk2', 'cum can chep 2': 'chunk2'
   };
   var LIST_KEYS = ['synonyms', 'distractors', 'family', 'readings', 'variants'];
   D.csvToWords = function (text) {
@@ -405,6 +406,14 @@
   };
   // Các câu ví dụ MỚI của một từ (tối đa 3: ex_new, ex_new2, ex_new3). Mỗi cấp vận dụng dùng một câu khác nhau.
   U.exList = function (w) { return [w.exNew, w.exNew2, w.exNew3].filter(function (x) { return x && String(x).trim(); }); };
+  // Cụm (chunk) có nằm trong câu không? Chấp nhận chia dạng từ (devote → devotes) và chèn thêm từ (ask for the artist's permission).
+  U.chunkHolds = function (sentence, chunk) {
+    function tk(x) { return String(x || '').toLowerCase().replace(/\[\[|\]\]/g, '').replace(/[’‘`]/g, "'").replace(/'s\b/g, '').replace(/[^a-z' -]/g, ' ').split(/[\s]+/).filter(Boolean); }
+    var st = tk(sentence), ct = tk(chunk);
+    var ign = ' be is are am a an the it do doing have your my his her their our ';      // từ chức năng bị bỏ qua khi so khớp
+    ct = ct.filter(function (c) { return ign.indexOf(' ' + c + ' ') < 0; });
+    return ct.length > 0 && ct.every(function (c) { return st.some(function (x) { return x === c || (c.length >= 4 && x.indexOf(c.slice(0, Math.max(3, c.length - 2))) === 0); }); });
+  };
   // k = 0,1,2: câu theo thứ tự cấp (thiếu thì lấy vòng lại); k = null: ngẫu nhiên
   U.exAt = function (w, k) {
     var a = U.exList(w); if (!a.length) return '';
@@ -442,6 +451,8 @@
       if (w.type === 'core') {
         var exs = U.exList(w);
         if (!exs.length) add('warn', w.id, 'Từ core chưa có câu ví dụ MỚI (cần cho Vận dụng)');
+        if (w.chunk && w.exNew && !U.chunkHolds(w.exNew, w.chunk)) add('warn', w.id, 'Cụm cần chép 1 "' + w.chunk + '" không nằm trong ex_new — cấp Chép cụm/câu sẽ cho chép cụm rồi một câu không chứa cụm');
+        if (w.chunk2 && !(w.exNew && U.chunkHolds(w.exNew, w.chunk2)) && !(w.exNew2 && U.chunkHolds(w.exNew2, w.chunk2))) add('warn', w.id, 'Cụm cần chép 2 "' + w.chunk2 + '" không nằm trong ex_new hay ex_new2');
         else {
           if (exs.length < 3) add('warn', w.id, 'Chỉ có ' + exs.length + '/3 câu ví dụ MỚI (ex_new, ex_new2, ex_new3) — các cấp vận dụng sẽ phải dùng lại câu giống nhau');
           exs.forEach(function (ex, xi) {
@@ -488,7 +499,7 @@
             if (pl.missing[lv].length) add('warn', r.id, 'Vận dụng ' + lv.slice(3) + ' không có chỗ trống cho: ' + pl.missing[lv].join(', '));
           });
         }
-      } else add('warn', r.id, 'Chưa có đoạn văn vận dụng — Vận dụng 2–4 sẽ dùng CÂU ĐƠN (câu ví dụ MỚI ex_new, ex_new2, ex_new3 của từ core)');
+      } else add('warn', r.id, 'Chưa có đoạn văn vận dụng — các cấp vận dụng dùng CÂU ĐƠN (ex_new: trắc nghiệm, ex_new2: sửa lỗi, ex_new3: điền tự do) và không có cấp "đoạn văn"');
     });
     return out;
   };
@@ -631,7 +642,7 @@
     L.tries++; L.wrong += st.wrong; L.last = Date.now();
     if (st.first && L.firstTry == null) L.firstTry = (st.wrong === 0 && st.ok);
     w.wrongTotal += st.wrong; w.lastSeen = Date.now();
-    if (levelKey !== 'rev' && st.first && (st.wrong > 0 || !st.ok)) S.scheduleReview(id);
+    if (levelKey !== 'rev' && levelKey !== 'copy' && st.first && (st.wrong > 0 || !st.ok)) S.scheduleReview(id);
     // từ làm ĐÚNG ngay lần đầu ở cấp thông hiểu cũng vào lịch ôn (bắt đầu ở mốc goodStartStep, vd. 3 ngày)
     else if ((levelKey === 'cmp1' || levelKey === 'cmp2') && st.first && st.wrong === 0 && st.ok) S.scheduleReview(id, true);
   };
