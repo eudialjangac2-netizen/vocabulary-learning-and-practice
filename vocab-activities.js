@@ -940,6 +940,6 @@
     app3: 'Vận dụng 2 · Tìm và sửa lỗi dùng từ trong câu',
     app4: 'Vận dụng 3 · Cloze từng câu (gợi ý đồng nghĩa)'
   };
-  Act.LEVEL_ORDER = { reading: ['fc', 'rec1', 'rec1b', 'rec2', 'cmp1', 'cmp2', 'rev', 'app1', 'app2', 'app3', 'app4'], core: ['fc', 'rec2', 'cmp1', 'cmp2', 'rev', 'app1', 'app3', 'app4'] };
+  Act.LEVEL_ORDER = { reading: ['fc', 'rec1', 'rec1b', 'rec2', 'cmp1', 'cmp2', 'rev', 'app1', 'app2', 'app3', 'app4'], core: ['fc', 'rec2', 'cmp1', 'cmp2', 'rev', 'app1', 'app3', 'app4'], test: ['fc', 'rec2', 'cmp1', 'cmp2', 'app1', 'app3', 'app4'] };
   Act.util = { qM2W: qM2W, qW2M: qW2M, qSentence: qSentence, formOptions: formOptions, splitBatches: splitBatches, passageBlocks: passageBlocks, sentenceBlocks: sentenceBlocks, passagePlan: passagePlan };
 })(window);

@@ -40,8 +40,22 @@
     var ws = act.wordIds.map(function (id) { return D.byId[id]; }).filter(Boolean);
     return { id: 'core:' + act.created, kind: 'core', title: 'Kho từ core · buổi ' + act.no, sub: 'Danh sách sống từ mọi bài Reading', theme: 'core', words: ws, hasApply: false, created: act.created };
   }
+  /* ---- thẻ "Ôn cả Test": gom mọi Part cùng unit + book, không khoá cấp ---- */
+  function slug(x) { return U.norm(x || '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function testKey(rd) { return 'test:' + slug(rd.unit || 'khac') + (rd.book ? '~' + slug(rd.book) : ''); }
+  function testParts(rid) { return D.readings.filter(function (rd) { return inScope(rd) && rd.unit && testKey(rd) === rid; }); }
+  function testRun(rid) {
+    var parts = testParts(rid); if (!parts.length) return null;
+    var seen = {}, ws = [];
+    parts.forEach(function (rd) { D.wordsOfReading(rd.id).forEach(function (w) { if (!seen[w.id]) { seen[w.id] = 1; ws.push(w); } }); });
+    if (!App.user.teacher && V.Assign) ws = V.Assign.filter(ws, userPrograms());   // học sinh: chỉ từ lớp được giao
+    ws.sort(function (a, b) { return a.type === b.type ? 0 : a.type === 'core' ? -1 : 1; });
+    var rd0 = parts[0];
+    return { id: rid, kind: 'test', title: 'Ôn cả ' + rd0.unit, sub: (rd0.book ? rd0.book + ' · ' : '') + parts.length + ' Part · ôn và luyện (không khoá theo thứ tự)', theme: 'core', words: ws, hasApply: false, parts: parts, program: rd0.program };
+  }
   function getRun(rid) {
     if (rid === 'review') return reviewRun();
+    if (rid.indexOf('test:') === 0) { var tr = testRun(rid); if (!tr) App.flash = 'Chưa có từ nào để ôn trong Test này.'; return tr && tr.words.length ? tr : null; }
     if (rid.indexOf('core:') === 0) { var a = S.d.core.active; return a && ('core:' + a.created) === rid ? coreRun(a) : null; }
     var rd = D.readingsById[rid];
     if (rd && rd.branch === 'class') { App.flash = 'Bộ từ "sách học tại lớp" chưa mở trên web.'; return null; }
@@ -113,20 +127,21 @@
     return typesIn(run).every(function (t) { return lv.scopes[t]; });
   }
   function backTo(run) { return run.kind === 'review' ? '#/' : '#/run/' + run.id; }
-  function levelList(run) { return Act.LEVEL_ORDER[run.kind === 'core' ? 'core' : 'reading']; }
+  function levelList(run) { return Act.LEVEL_ORDER[run.kind === 'test' ? 'test' : run.kind === 'core' ? 'core' : 'reading']; }
   function isUnlocked(run, key) {
     if (App.user.teacher && App.opts.unlockAll) return true;
+    if (run.kind === 'test') return true;   // thẻ Ôn cả Test không khoá theo thứ tự
     if (!CFG().sequentialLock) return true;
     var order = levelList(run), i = order.indexOf(key);
-    for (var j = 0; j < i; j++) { if (avail(run, order[j]).ok && !lvDone(run, order[j])) return false; }
+    for (var j = 0; j < i; j++) { if (Act.LEVELS[order[j]].optional) continue; if (avail(run, order[j]).ok && !lvDone(run, order[j])) return false; }
     return true;
   }
   function runProgress(run) {
-    var order = levelList(run).filter(function (k) { return avail(run, k).ok && !(k === 'rev' && !idsFor(run, 'rev').length); });
+    var order = levelList(run).filter(function (k) { return avail(run, k).ok && !(k === 'rev' && !idsFor(run, 'rev').length) && (run.kind === 'test' || !Act.LEVELS[k].optional); });
     var done = order.filter(function (k) { return lvDone(run, k); }).length;
     return { done: done, total: order.length };
   }
-  function levelLabel(run, key) { return (run.kind === 'core' && Act.CORE_LABELS[key]) || Act.LEVELS[key].label; }
+  function levelLabel(run, key) { return ((run.kind === 'core' || run.kind === 'test') && Act.CORE_LABELS[key]) || Act.LEVELS[key].label; }
 
   /* ---------------- ghi Sheet ---------------- */
   function logLevel(event, run, key, scope, d) {
@@ -134,7 +149,7 @@
       sheet: 'Từ vựng', event: event, attemptId: d.attemptId,
       'Thời gian bắt đầu': U.fmtVN(d.t0), 'Thời gian kết thúc': event === 'completed' ? U.fmtVN(d.t1) : '-',
       'Tên học sinh': displayName(), 'Mã lớp': App.user.classCode, 'Tên bài': run.title,
-      'Loại bộ từ': run.kind === 'reading' ? 'Bài Reading' : run.kind === 'core' ? 'Kho core' : 'Ôn cách quãng',
+      'Loại bộ từ': run.kind === 'reading' ? 'Bài Reading' : run.kind === 'core' ? 'Kho core' : run.kind === 'test' ? 'Ôn cả Test' : 'Ôn cách quãng',
       'Cấp': levelLabel(run, key), 'Phạm vi': scope === 'core' ? 'Core' : scope === 'topic' ? 'Topic' : 'Core + Topic',
       'Số từ': d.total, 'Số từ đúng ngay lần đầu': event === 'completed' ? d.firstOk : '-',
       'Độ chính xác lần đầu (%)': event === 'completed' ? pct(d.firstOk, d.total) : '-', 'Số vòng': d.rounds || '-',
@@ -226,7 +241,7 @@
   }
   function showResult(run, key, scope, r) {
     var order = levelList(run), i = order.indexOf(key), nextKey = null, j;
-    if (run.kind !== 'review') for (j = i + 1; j < order.length; j++) if (avail(run, order[j]).ok && !(order[j] === 'rev' && !idsFor(run, 'rev').length)) { nextKey = order[j]; break; }
+    if (run.kind !== 'review') for (j = i + 1; j < order.length; j++) if (!(Act.LEVELS[order[j]].optional && run.kind !== 'test') && avail(run, order[j]).ok && !(order[j] === 'rev' && !idsFor(run, 'rev').length)) { nextKey = order[j]; break; }
     var acc = pct(r.firstOk, r.words.length);
     var emoji = r.valve ? '🌱' : acc >= 90 ? '🌟' : acc >= 80 ? '🎉' : '👍';
     var box = el('div', { class: 'panel result' }, [
@@ -341,8 +356,20 @@
     }
     var grid = el('div', { class: 'cards' }), sets = D.readings.filter(inScope), lastUnit = null;
     if (!sets.length) wrap.appendChild(el('div', { class: 'panel msg' }, [el('p', { text: 'Chưa có bộ từ nào cho chương trình ' + userPrograms().join(' / ') + '. Giáo viên nhập bài ở trang "Bài đọc" trong Google Sheet nhé.' })]));
+    function testCard(rd0) {
+      var tr = testRun(testKey(rd0)); if (!tr || !tr.words.length || tr.parts.length < 2) return;
+      var tp = runProgress(tr), tnc = tr.words.filter(function (w) { return w.type === 'core'; }).length;
+      grid.appendChild(el('div', { class: 'card set-card test-card' }, [
+        el('div', { class: 'card-body' }, [el('h3', { text: '🧩 ' + tr.title }), el('div', { class: 'dim', text: 'Từ của cả ' + tr.parts.length + ' Part · ôn và luyện, không khoá thứ tự' }),
+          el('div', { class: 'chips' }, [chip('core', tnc), chip('topic', tr.words.length - tnc)]),
+          el('div', { class: 'prog' }, [el('i', { style: 'width:' + pct(tp.done, tp.total) + '%' })]),
+          el('div', { class: 'dim', text: 'Đã xong ' + tp.done + '/' + tp.total + ' dạng' })]),
+        el('div', { class: 'card-act' }, [el('button', { class: 'btn primary', type: 'button', text: tp.done ? 'Ôn tiếp' : 'Bắt đầu ôn', onclick: function () { go('#/run/' + encodeURIComponent(tr.id)); } })])]));
+    }
+    var lastRd = null;
     sets.forEach(function (rd) {
-      if (rd.unit && rd.unit !== lastUnit) { grid.appendChild(el('h2', { class: 'grp unit-h', text: rd.unit })); lastUnit = rd.unit; }
+      if (rd.unit && rd.unit !== lastUnit) { if (lastRd && lastUnit) testCard(lastRd); grid.appendChild(el('h2', { class: 'grp unit-h', text: rd.unit })); lastUnit = rd.unit; }
+      lastRd = rd;
       var run = readingRun(rd), p = runProgress(run), nc = run.words.filter(function (w) { return w.type === 'core'; }).length;
       grid.appendChild(el('div', { class: 'card set-card', data: { theme: rd.theme || 'spring' } }, [
         el('div', { class: 'card-body' }, [el('h3', { text: rd.title }), el('div', { class: 'dim', text: (rd.topic || '') + (rd.book ? ' · ' + rd.book : '') }),
@@ -351,6 +378,7 @@
           el('div', { class: 'dim', text: 'Đã xong ' + p.done + '/' + p.total + ' cấp' })]),
         el('div', { class: 'card-act' }, [el('button', { class: 'btn primary', type: 'button', text: p.done ? 'Học tiếp' : 'Bắt đầu', onclick: function () { go('#/run/' + rd.id); } })])]));
     });
+    if (lastRd && lastUnit) testCard(lastRd);
     var core = scopedCore(), cs = { new: 0, learning: 0, solid: 0 };
     core.forEach(function (w) { cs[S.wordStatus(w.id)]++; });
     grid.appendChild(el('div', { class: 'card set-card core-card' }, [
@@ -400,6 +428,7 @@
     else if (emptyRev) info.push('Không có từ nào cần ôn lại — bỏ qua');
     else {
       info.push(L.desc);
+      if (L.optional && run.kind !== 'test') info.push('Tuỳ chọn — không bắt buộc để mở cấp sau');
       if (lv && lv.attempts) info.push('Lần đầu tốt nhất: ' + lv.bestAcc + '% · ' + lv.attempts + ' lượt');
       if (lv && lv.valve && !lv.passed) info.push('Đã tạm dừng — cần đạt mức đạt mới mở cấp sau');
       if (!unlocked) info.push('Hoàn thành cấp trước để mở');
