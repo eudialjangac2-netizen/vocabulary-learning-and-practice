@@ -28,6 +28,8 @@
     var ws = D.coreWords({ programs: userPrograms() });
     return App.user && !App.user.teacher && V.Assign ? V.Assign.filter(ws, userPrograms()) : ws;   // học sinh chỉ thấy từ lớp mình được giao
   }
+  // học sinh chỉ thấy Part mà lớp mình đã được giao ít nhất 1 từ (giáo viên luôn thấy hết)
+  function partOpenForUser(rd) { return !App.user || App.user.teacher || !V.Assign || V.Assign.partOpen(rd); }
   function progLabel(run) { return run.reading ? run.reading.program : userPrograms().join(';'); }
   function stopCurrent() { if (App.current) { App.current.aborted = true; App.current = null; } V.Audio.stop(); }
 
@@ -62,6 +64,7 @@
     if (rd && !inScope(rd) && !(App.user.teacher && (App.user.programs || D.PROGRAMS).indexOf(rd.program) >= 0)) {
       App.flash = 'Bộ từ này thuộc chương trình ' + rd.program + ' nên tài khoản này chưa mở được. Hỏi giáo viên nhé.'; return null;
     }
+    if (rd && !partOpenForUser(rd)) { App.flash = 'Cô chưa giao bộ từ này cho lớp của em.'; return null; }
     return rd ? readingRun(rd) : null;
   }
   // chọn từ cho một buổi ôn cách quãng. scope: 'both' | 'core' | 'topic'; early = cả từ chưa đến hạn
@@ -356,8 +359,10 @@
         el('div', { class: 'card-act' }, [due ? el('button', { class: 'btn primary', type: 'button', text: 'Ôn ngay', onclick: function () { go('#/review'); } })
           : el('button', { class: 'btn ghost', type: 'button', text: 'Ôn sớm', onclick: function () { go('#/review?early=1'); } })])]));
     }
-    var grid = el('div', { class: 'cards' }), sets = D.readings.filter(inScope), lastUnit = null;
-    if (!sets.length) wrap.appendChild(el('div', { class: 'panel msg' }, [el('p', { text: 'Chưa có bộ từ nào cho chương trình ' + userPrograms().join(' / ') + '. Giáo viên nhập bài ở trang "Bài đọc" trong Google Sheet nhé.' })]));
+    var grid = el('div', { class: 'cards' }), sets = D.readings.filter(inScope).filter(partOpenForUser), lastUnit = null;
+    if (!sets.length) wrap.appendChild(el('div', { class: 'panel msg' }, [el('p', { text: D.readings.some(inScope)
+      ? 'Lớp của em chưa được cô giao bộ từ nào. Khi cô giao, các bộ từ sẽ hiện ở đây nhé.'
+      : 'Chưa có bộ từ nào cho chương trình ' + userPrograms().join(' / ') + '. Giáo viên nhập bài ở trang "Bài đọc" trong Google Sheet nhé.' })]));
     function testCard(rd0) {
       var tr = testRun(testKey(rd0)); if (!tr || !tr.words.length || tr.parts.length < 2) return;
       var tp = runProgress(tr), tnc = tr.words.filter(function (w) { return w.type === 'core'; }).length;
@@ -383,7 +388,7 @@
     if (lastRd && lastUnit) testCard(lastRd);
     var core = scopedCore(), cs = { new: 0, learning: 0, solid: 0 };
     core.forEach(function (w) { cs[S.wordStatus(w.id)]++; });
-    grid.appendChild(el('div', { class: 'card set-card core-card' }, [
+    if (core.length || App.user.teacher) grid.appendChild(el('div', { class: 'card set-card core-card' }, [
       el('div', { class: 'card-body' }, [el('h3', { text: '📚 Kho từ core tổng hợp' }), el('div', { class: 'dim', text: 'Mọi từ core của các bài Reading, cập nhật liên tục' }),
         el('div', { class: 'chips' }, [chip('core', core.length), el('span', { class: 'chip', text: 'Chắc ' + cs.solid }), el('span', { class: 'chip', text: 'Đang học ' + cs.learning }), el('span', { class: 'chip', text: 'Mới ' + cs.new })])]),
       el('div', { class: 'card-act' }, [el('button', { class: 'btn primary', type: 'button', text: 'Mở kho', onclick: function () { go('#/core'); } })])]));
@@ -557,13 +562,13 @@
 
   /* ---------- Công cụ giáo viên ---------- */
   function wordsToCSV(words) {
-    var cols = ['word', 'ipa', 'pos', 'type', 'en', 'vi', 'ex_reading', 'ex_new', 'synonyms', 'distractors', 'family', 'readings', 'topic', 'audio', 'variants', 'ex_new2', 'ex_new3'];
+    var cols = ['word', 'ipa', 'pos', 'type', 'en', 'vi', 'ex_reading', 'ex_new', 'synonyms', 'distractors', 'family', 'readings', 'topic', 'audio', 'variants', 'ex_new2', 'ex_new3', 'chunk', 'chunk2'];
     function q(s) { s = String(s == null ? '' : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
     var lines = [cols.join(',')];
     words.forEach(function (w) {
       var exr = w.exReading && typeof w.exReading === 'object' ? Object.keys(w.exReading).map(function (k) { return k + '::' + w.exReading[k]; }).join(' || ') : (w.exReading || '');
       lines.push([w.word, w.ipa, w.pos, w.type, w.en, w.vi, exr, w.exNew || '', (w.synonyms || []).join(';'), (w.distractors || []).join(';'), (w.family || []).join(';'),
-        (w.readings || []).join(';'), w.topic === 'general' ? 'general' : w.topic, w.audio || '', (w.variants || []).join(';'), w.exNew2 || '', w.exNew3 || ''].map(q).join(','));
+        (w.readings || []).join(';'), w.topic === 'general' ? 'general' : w.topic, w.audio || '', (w.variants || []).join(';'), w.exNew2 || '', w.exNew3 || '', w.chunk || '', w.chunk2 || ''].map(q).join(','));
     });
     return '﻿' + lines.join('\n');
   }

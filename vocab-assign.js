@@ -32,11 +32,26 @@
   A.loadForStudent = function (cls) {
     return A.fetch(cls).then(function (r) { A.cls = cls; A.rows = r.rows; A.idx = A.index(r.rows); A.loaded = r.ok; return r.ok; });
   };
-  /* Từ w có được lớp này học qua bộ `setId` không? Bộ không có dòng nào → mọi từ của bộ đều được học. */
-  A.allowedIn = function (setId, w) { var o = A.idx && A.idx[setId]; return !o || !!o.words[key(w.word)]; };
+  /* Chương trình áp dụng "chưa giao = không thấy" (mặc định PET). Chương trình khác (IELTS) vẫn như cũ: bộ chưa có dòng giao nào thì thấy hết. */
+  A.strict = function (program) { var l = CFG().assignStrict || ['PET']; return l.indexOf(program) >= 0; };
+  function setProgram(setId) { var rd = D.readingsById && D.readingsById[setId]; return rd ? rd.program : ''; }
+  /* Từ w có được lớp này học qua bộ `setId` không?
+     - Bộ có dòng giao: chỉ các từ được giao.   - Bộ chưa có dòng nào: chương trình "strict" (PET) → KHÔNG; chương trình khác → mọi từ.
+     - Chưa đọc được danh sách giao của lớp (mất mạng…): không chặn, để học sinh vẫn học được. */
+  A.allowedIn = function (setId, w) {
+    if (!A.loaded) return true;
+    var o = A.idx && A.idx[setId];
+    if (!o) return !A.strict(setProgram(setId));
+    return !!o.words[key(w.word)];
+  };
+  /* Part (bộ từ) có mở cho học sinh của lớp này không? Cần ít nhất 1 từ được giao; Part đã mở thì học ĐỦ từ của Part. */
+  A.partOpen = function (rd) {
+    if (!A.loaded || !A.strict(rd.program)) return true;
+    var o = A.idx && A.idx[rd.id];
+    return !!(o && o.count > 0);
+  };
   /* Lọc danh sách từ (kho core, Ôn cả Test…) theo từ đã giao; chỉ áp dụng cho học sinh. */
   A.filter = function (words, programs) {
-    if (!A.idx || !Object.keys(A.idx).length) return words;
     return words.filter(function (w) {
       var sets = (w.readings || []).filter(function (r) { var rd = D.readingsById[r]; return rd && rd.branch !== 'class' && (!programs || programs.indexOf(rd.program) >= 0); });
       if (!sets.length) return true;
