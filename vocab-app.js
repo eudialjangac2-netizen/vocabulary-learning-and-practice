@@ -44,7 +44,7 @@
   }
   /* ---- thẻ "Ôn cả Test": gom mọi Part cùng unit + book, không khoá cấp ---- */
   function slug(x) { return U.norm(x || '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-  function testKey(rd) { return 'test:' + slug(rd.unit || 'khac') + (rd.book ? '~' + slug(rd.book) : ''); }
+  function testKey(rd) { return 'test:' + slug(rd.unit || 'khac'); }   // KHÔNG đưa tên sách vào khoá (khoá nằm trên đường dẫn → lộ sách cho học sinh)
   function testParts(rid) { return D.readings.filter(function (rd) { return inScope(rd) && rd.unit && testKey(rd) === rid; }); }
   function testRun(rid) {
     var parts = testParts(rid); if (!parts.length) return null;

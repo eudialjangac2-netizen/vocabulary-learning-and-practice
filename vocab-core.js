@@ -369,7 +369,7 @@
   };
   function normalizeReading(r) {
     r.program = D.parsePrograms(r.program)[0] || (r.program ? String(r.program).trim() : 'IELTS');
-    r.branch = /class|lop|sach/i.test(U.norm(r.branch || '')) ? 'class' : 'homework';
+    r.branch = 'homework';   // quy ước HW/CW nằm ở mã bài (hw-…/cw-…); cột branch không còn dùng nữa nên bỏ qua giá trị trong Sheet
     r.unit = String(r.unit || '').trim();
     return r;
   }
@@ -386,7 +386,9 @@
     id = String(id || '');
     if (D.readingsById[id]) return id;
     var m = /^test(\d+)-part(\d+)$/i.exec(id), nid = m && 'hw-test' + m[1] + '-reading-part' + m[2];
-    return nid && D.readingsById[nid] ? nid : id;
+    if (nid && D.readingsById[nid]) return nid;
+    var c = /^cw[\s-]*test[\s-]*(\d+)$/i.exec(id), cid = c && 'cw-test' + c[1];   // "CW test1" → cw-test1
+    return cid && D.readingsById[cid] ? cid : id;
   };
   D.wordsOfReading = function (rid) {
     return D.words.filter(function (w) { return w.readings.indexOf(rid) >= 0; })
