@@ -282,7 +282,7 @@
     function submit(e) { e.preventDefault(); login(nm.value, cd.value, err, U.$('#login-btn')); }
     mount(el('form', { class: 'panel login', onsubmit: submit }, [
       el('div', { class: 'login-ico', text: '🔤' }), el('h1', { text: CFG().appName }),
-      el('p', { class: 'dim', text: 'Học từ vựng cho bài đọc IELTS: thẻ từ → nhận biết → thông hiểu → vận dụng → ôn lại.' }),
+      el('p', { class: 'dim', text: 'Học từ vựng khoa học theo từng bước: thẻ từ → nhận biết → thông hiểu → vận dụng → ôn lại.' }),
       el('label', {}, ['Họ và tên', nm]), el('label', {}, ['Mã lớp', cd]), err,
       el('button', { class: 'btn primary big', type: 'submit', id: 'login-btn', text: 'Vào học' })]));
     (U.lsGet('vocab.lastName') ? cd : nm).focus();
