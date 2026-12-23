@@ -53,7 +53,7 @@
     if (!App.user.teacher && V.Assign) ws = V.Assign.filter(ws, userPrograms());   // học sinh: chỉ từ lớp được giao
     ws.sort(function (a, b) { return a.type === b.type ? 0 : a.type === 'core' ? -1 : 1; });
     var rd0 = parts[0];
-    return { id: rid, kind: 'test', title: 'Ôn cả ' + rd0.unit, sub: (rd0.book ? rd0.book + ' · ' : '') + parts.length + ' Part · ôn và luyện (không khoá theo thứ tự)', theme: 'core', words: ws, hasApply: false, parts: parts, program: rd0.program };
+    return { id: rid, kind: 'test', title: 'Ôn cả ' + rd0.unit, sub: parts.length + ' Part · ôn và luyện (không khoá theo thứ tự)', theme: 'core', words: ws, hasApply: false, parts: parts, program: rd0.program };
   }
   function getRun(rid) {
     if (rid === 'review') return reviewRun();
@@ -379,7 +379,7 @@
       lastRd = rd;
       var run = readingRun(rd), p = runProgress(run), nc = run.words.filter(function (w) { return w.type === 'core'; }).length;
       grid.appendChild(el('div', { class: 'card set-card', data: { theme: rd.theme || 'spring' } }, [
-        el('div', { class: 'card-body' }, [el('h3', { text: rd.title }), el('div', { class: 'dim', text: (rd.topic || '') + (rd.book ? ' · ' + rd.book : '') }),
+        el('div', { class: 'card-body' }, [el('h3', { text: rd.title }), el('div', { class: 'dim', text: rd.topic || '' }),
           el('div', { class: 'chips' }, [chip('core', nc), chip('topic', run.words.length - nc)]),
           el('div', { class: 'prog' }, [el('i', { style: 'width:' + pct(p.done, p.total) + '%' })]),
           el('div', { class: 'dim', text: 'Đã xong ' + p.done + '/' + p.total + ' cấp' })]),
