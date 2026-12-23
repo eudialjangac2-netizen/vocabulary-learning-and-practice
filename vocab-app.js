@@ -59,6 +59,7 @@
     if (rid === 'review') return reviewRun();
     if (rid.indexOf('test:') === 0) { var tr = testRun(rid); if (!tr) App.flash = 'Chưa có từ nào để ôn trong Test này.'; return tr && tr.words.length ? tr : null; }
     if (rid.indexOf('core:') === 0) { var a = S.d.core.active; return a && ('core:' + a.created) === rid ? coreRun(a) : null; }
+    rid = D.canonId(rid);
     var rd = D.readingsById[rid];
     if (rd && rd.branch === 'class') { App.flash = 'Bộ từ "sách học tại lớp" chưa mở trên web.'; return null; }
     if (rd && !inScope(rd) && !(App.user.teacher && (App.user.programs || D.PROGRAMS).indexOf(rd.program) >= 0)) {
@@ -325,8 +326,21 @@
     try { sessionStorage.setItem('vocab.session', JSON.stringify(user)); } catch (e) { /* bỏ qua */ }
     start(user);
   }
+  /* Đổi mã bộ từ (testN-partM → hw-testN-reading-partM; thẻ "Ôn cả Test" theo unit mới): chuyển tiến độ cũ sang mã mới, không mất kết quả. */
+  function migrateRunIds() {
+    var runs = S.d && S.d.runs; if (!runs) return;
+    var testKeys = {}; D.readings.forEach(function (rd) { if (rd.unit) testKeys[testKey(rd)] = 1; });
+    var changed = false;
+    Object.keys(runs).forEach(function (k) {
+      var nk = k, m = /^test:test-(\d+)(?:~.*)?$/.exec(k);
+      if (m) { var cand = 'test:hw-test-' + m[1]; if (testKeys[cand]) nk = cand; }
+      else nk = D.canonId(k);
+      if (nk !== k && !runs[nk]) { runs[nk] = runs[k]; delete runs[k]; changed = true; }
+    });
+    if (changed) S.save();
+  }
   function start(user) {
-    App.user = user; S.init(user);
+    App.user = user; S.init(user); migrateRunIds();
     App.opts.unlockAll = !!user.teacher;
     var assignP = (!user.teacher && V.Assign && CFG().webhookUrl && user.classCode) ? V.Assign.loadForStudent(user.classCode).catch(function () { return false; }) : Promise.resolve(false);
     if (user.teacher || /[?&]debug=1/.test(location.search)) V.debug = V.debug || {};

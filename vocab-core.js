@@ -380,6 +380,14 @@
     D.readingsById = {}; D.readings.forEach(function (r) { D.readingsById[r.id] = r; });
     D.warnings = D.validate(D.words, D.readings);
   };
+  /* Mã bộ từ cũ → mã mới (2026-12-23): testN-partM → hw-testN-reading-partM. Chỉ đổi khi mã cũ KHÔNG còn trong dữ liệu mà mã mới có
+     (Sheet chưa đổi mã thì web vẫn chạy bằng mã cũ; đổi xong thì liên kết/tiến độ cũ vẫn dùng được). */
+  D.canonId = function (id) {
+    id = String(id || '');
+    if (D.readingsById[id]) return id;
+    var m = /^test(\d+)-part(\d+)$/i.exec(id), nid = m && 'hw-test' + m[1] + '-reading-part' + m[2];
+    return nid && D.readingsById[nid] ? nid : id;
+  };
   D.wordsOfReading = function (rid) {
     return D.words.filter(function (w) { return w.readings.indexOf(rid) >= 0; })
       .sort(function (a, b) { return (a.type === b.type ? 0 : a.type === 'core' ? -1 : 1); });
