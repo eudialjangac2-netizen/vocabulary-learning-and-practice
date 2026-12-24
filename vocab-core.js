@@ -91,7 +91,18 @@
 
   /* ---------------- dạng từ (đuôi -s / -ed / -ing) ---------------- */
   var CVC = /^[^aeiou]*[aeiou][^aeiouwxy]$/;
+  var IRR_ED = { be: 'was', have: 'had', do: 'did', go: 'went', make: 'made', take: 'took', keep: 'kept', put: 'put', get: 'got', give: 'gave', come: 'came', see: 'saw', say: 'said', find: 'found',
+    think: 'thought', bring: 'brought', buy: 'bought', tell: 'told', run: 'ran', begin: 'began', break: 'broke', choose: 'chose', deal: 'dealt', build: 'built', feel: 'felt', hold: 'held', lead: 'led',
+    leave: 'left', lose: 'lost', meet: 'met', pay: 'paid', read: 'read', sell: 'sold', send: 'sent', sit: 'sat', speak: 'spoke', spend: 'spent', stand: 'stood', teach: 'taught', understand: 'understood',
+    wear: 'wore', win: 'won', write: 'wrote', draw: 'drew', drink: 'drank', eat: 'ate', fall: 'fell', fly: 'flew', forget: 'forgot', grow: 'grew', hear: 'heard', hide: 'hid', know: 'knew', let: 'let',
+    ride: 'rode', rise: 'rose', set: 'set', sleep: 'slept', swim: 'swam', throw: 'threw', wake: 'woke', catch: 'caught', cut: 'cut', fight: 'fought', sing: 'sang', sink: 'sank', steal: 'stole',
+    shut: 'shut', hit: 'hit', hurt: 'hurt', lay: 'laid', lend: 'lent', mean: 'meant', bear: 'bore', bend: 'bent', seek: 'sought', shake: 'shook', shine: 'shone', tear: 'tore', forgive: 'forgave', overcome: 'overcame' };
   function inflect1(w, kind) {
+    if (w === 'be') return kind === 's' ? 'is' : kind === 'ed' ? 'was' : 'being';
+    if (w === 'have' && kind === 's') return 'has';
+    if (w === 'do' && kind === 's') return 'does';
+    if (w === 'go' && kind === 's') return 'goes';
+    if (kind === 'ed' && IRR_ED[w]) return IRR_ED[w];
     if (kind === 's') {
       if (/(s|x|z|ch|sh)$/.test(w)) return w + 'es';
       if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ies';
@@ -114,7 +125,7 @@
   U.posKey = function (pos) {
     var p = U.norm(pos || '');
     if (/^(n|noun)/.test(p)) return 'n';
-    if (/^(v|verb|phrasal)/.test(p)) return 'v';
+    if (/^(v|verb|phrasal|phr\.? ?v)/.test(p)) return 'v';
     if (/^(adj)/.test(p)) return 'adj';
     if (/^(adv)/.test(p)) return 'adv';
     return p || 'x';
@@ -144,6 +155,19 @@
     var ks = ['s', 'ed', 'ing'];
     for (var i = 0; i < ks.length; i++) if (U.formsOf(w, ks[i]) === a) return ks[i];
     if (w.forms) for (var k in w.forms) if (String(w.forms[k]).toLowerCase() === a) return k;
+    // cột `variants` (dạng bất quy tắc, chen đại từ, phiên âm…): suy ra dạng từ đầu tiên của cụm
+    var ap = a.replace(/[’‘]/g, "'");
+    if (ap === w.word.toLowerCase().replace(/[’‘]/g, "'")) return 'base';
+    var vs = w.variants || [];
+    for (var vi = 0; vi < vs.length; vi++) {
+      var v = String(vs[vi]).toLowerCase().replace(/[’‘]/g, "'").trim();
+      if (v !== ap) continue;
+      var t0 = v.split(' ')[0], b0 = w.word.toLowerCase().split(' ')[0];
+      if (t0 === b0) return 'base';
+      if (/ing$/.test(t0)) return 'ing';
+      if (/[^s]s$/.test(t0) || /(ies|es)$/.test(t0)) return 's';
+      return 'ed';
+    }
     return null;
   };
 
@@ -509,7 +533,7 @@
             if (pl.missing[lv].length) add('warn', r.id, 'Vận dụng ' + lv.slice(3) + ' không có chỗ trống cho: ' + pl.missing[lv].join(', '));
           });
         }
-      } else add('warn', r.id, 'Chưa có đoạn văn vận dụng — các cấp vận dụng dùng CÂU ĐƠN (ex_new: trắc nghiệm, ex_new2: sửa lỗi, ex_new3: điền tự do) và không có cấp "đoạn văn"');
+      } else if (r.program !== 'PET') add('warn', r.id, 'Chưa có đoạn văn vận dụng — các cấp vận dụng dùng CÂU ĐƠN (ex_new: trắc nghiệm, ex_new2: sửa lỗi, ex_new3: điền tự do) và không có cấp "đoạn văn"');   // PET dùng câu ví dụ mới theo thiết kế nên không cảnh báo
     });
     return out;
   };
