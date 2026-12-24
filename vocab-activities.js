@@ -410,7 +410,7 @@
     return per;
   };
 
-  // Nhận biết 1 · Mức 2: audio đọc cả bài, chữ hiện lần lượt theo từng câu. Gặp từ trong bộ từ thì từ bị che thành ô trống:
+  // Nhận biết 1 · Mức 2: audio chỉ đọc các câu có từ cần chọn, chữ hiện lần lượt theo từng câu. Gặp từ trong bộ từ thì từ bị che thành ô trống:
   // học sinh phải NGHE và bấm đúng từ trong danh sách thì audio mới đọc tiếp.
   function sentRanges(t) {
     var out = [], re = /[^.!?]+[.!?]+["”’')\]]*\s*|[^.!?]+$/g, m;
@@ -453,7 +453,7 @@
       if (ctx.aborted) return;
       if (!ok) { fails++; if (fails >= (lc.failLimit || 2)) { silent = true; replayBtn.disabled = true; note.textContent = 'Không phát được âm thanh: hãy đọc thầm và chọn từ hợp nghĩa với ngữ cảnh.'; } }
     }
-    var total = 0, got = 0;
+    var total = 0, got = 0, skippedGap = false;
     (rd.text || []).forEach(function (t) { U.paragraphHits(t, ws).forEach(function () { total++; }); });
     statEl.textContent = 'Từ cần chọn: 0/' + total;
     paras: for (var pi = 0; pi < (rd.text || []).length; pi++) {
@@ -464,7 +464,10 @@
         if (ctx.aborted) break paras;
         var a0 = ranges[ri][0], b0 = ranges[ri][1];
         var hs = hits.filter(function (h) { return h.start >= a0 && h.end <= b0; });
+        // Chỉ đọc/hiện các câu có từ cần chọn (bài CW dài ~1.700 từ: không đọc cả bài). Câu không có từ mục tiêu được bỏ qua, chỗ bỏ hiện dấu "…".
+        if (!hs.some(function (h) { return !!target[h.w.id]; })) { skippedGap = true; continue; }
         var sp = el('span', { class: 'lsent' }), slots = [], pos = a0;
+        if (skippedGap) { sp.appendChild(el('span', { class: 'lgap', text: '… ' })); skippedGap = false; }
         hs.forEach(function (h) {
           if (h.start > pos) appendTokens(sp, t.slice(pos, h.start));
           var isT = !!target[h.w.id], node = el('span', { class: 'hit ' + (isT ? 'lslot' : 'lit ' + h.w.type), data: { w: h.w.id } });
@@ -499,10 +502,11 @@
         await say(t.slice(pos, b0));
         await U.sleep(Math.round(CFG().ui.audioGapMs * 0.5));
       }
+      if (!ps.firstChild) passage.removeChild(ps);
     }
     V.Audio.stop(); setChips(false); replayBtn.hidden = true;
     ws.forEach(function (w) { var any = U.$$('.hit[data-w="' + w.id + '"]', passage).length; if (!any) per[w.id].skipped = true; });
-    fbEl.className = 'find-fb good'; fbEl.textContent = 'Xong! Bạn đã nghe hết bài.';
+    fbEl.className = 'find-fb good'; fbEl.textContent = 'Xong! Bạn đã nghe hết các câu cần chọn.';
     await new Promise(function (r) { panel.appendChild(el('button', { class: 'btn primary', type: 'button', text: 'Tiếp tục →', onclick: r })); });
     return per;
   };
@@ -925,7 +929,7 @@
   Act.LEVELS = {
     fc:   { label: 'Flashcard + kiểm tra nhanh', short: 'Flashcard', group: 1, rolling: true, fn: Act.flashcards, desc: 'Lật từng thẻ (xem đủ 2 nghĩa, nghe đủ 3 lần), mỗi lượt 8–10 từ rồi kiểm tra nhanh.' },
     rec1: { label: 'Nhận biết 1 · Mức 1: Dò từ trong bài đọc', short: 'Nhận biết 1.1', group: 1, fn: Act.findInText, needs: 'reading', desc: 'Từ đã tô màu sẵn: tìm đúng từ được nêu.' },
-    rec1b: { label: 'Nhận biết 1 · Mức 2: Nghe bài đọc, chọn từ', short: 'Nhận biết 1.2', group: 1, fn: Act.listenFind, needs: 'reading', desc: 'Nghe audio đọc cả bài; gặp từ trong bộ từ, nghe và bấm từ đúng thì audio mới đọc tiếp.' },
+    rec1b: { label: 'Nhận biết 1 · Mức 2: Nghe bài đọc, chọn từ', short: 'Nhận biết 1.2', group: 1, fn: Act.listenFind, needs: 'reading', desc: 'Nghe audio các câu có từ cần chọn; gặp từ trong bộ từ, nghe và bấm từ đúng thì audio mới đọc tiếp.' },
     rec2: { label: 'Nhận biết 2 · Nghe và viết', short: 'Nhận biết 2', group: 1, fn: Act.dictation, desc: 'Nghe rồi viết lại từ/cụm.' },
     cmp1: { label: 'Thông hiểu 1 · Trắc nghiệm hai chiều', short: 'Thông hiểu 1', group: 1, fn: Act.twoWayMCQ, scope: true, desc: 'Cho nghĩa chọn từ / cho từ chọn nghĩa.' },
     cmp2: { label: 'Thông hiểu 2 · Ghép từ với nghĩa', short: 'Thông hiểu 2', group: 1, rolling: true, fn: Act.matching, scope: true, desc: 'Luôn 5 cặp trên màn hình; ghép đúng thì có cặp mới.' },
