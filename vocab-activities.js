@@ -597,7 +597,16 @@
     function addPair(w, slotW, slotM) {
       var tw = tile('w', w), tm = tile('m', w);
       if (slotW != null) { colW[slotW] = tw; wrapW.replaceChild(tw, wrapW.children[slotW]); } else { colW.push(tw); wrapW.appendChild(tw); }
-      if (slotM != null) { colM[slotM] = tm; wrapM.replaceChild(tm, wrapM.children[slotM]); } else { colM.push(tm); wrapM.appendChild(tm); }
+      if (slotM != null) {
+        // Chống "luật vị trí": từ mới vào đúng ô vừa trống (cột trái giữ nguyên bố cục),
+        // còn NGHĨA mới vào một ô NGẪU NHIÊN của cột phải (đều như nhau, kể cả hàng của từ mới,
+        // để không tạo luật "không bao giờ cùng hàng"); ô đang nằm ở đó dời sang chỗ trống.
+        var k = Math.floor(U.rand() * colM.length);
+        if (k !== slotM) colM[slotM] = colM[k];
+        colM[k] = tm;
+        while (wrapM.firstChild) wrapM.removeChild(wrapM.firstChild);
+        colM.forEach(function (t) { wrapM.appendChild(t); });
+      } else { colM.push(tm); wrapM.appendChild(tm); }
     }
     function refill(slotW, slotM) {
       if (queue.length) { addPair(queue.shift(), slotW, slotM); return true; }
