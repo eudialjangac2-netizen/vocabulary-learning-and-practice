@@ -324,9 +324,10 @@
     'distractors': 'distractors', 'dap an nhieu': 'distractors', 'family': 'family', 'ho tu': 'family',
     'readings': 'readings', 'bai reading': 'readings', 'bai doc': 'readings', 'topic': 'topic', 'chu de': 'topic',
     'audio': 'audio', 'variants': 'variants', 'bien the chinh ta': 'variants', 'id': 'id',
+    'contrast': 'contrast', 'phan biet': 'contrast', 'tu de nham': 'contrast', 'contrast_note': 'contrastNote', 'ghi chu phan biet': 'contrastNote',
     'chunk': 'chunk', 'cum chep': 'chunk', 'cum can chep 1': 'chunk', 'chunk2': 'chunk2', 'cum chep 2': 'chunk2', 'cum can chep 2': 'chunk2'
   };
-  var LIST_KEYS = ['synonyms', 'distractors', 'family', 'readings', 'variants'];
+  var LIST_KEYS = ['synonyms', 'distractors', 'family', 'readings', 'variants', 'contrast'];
   D.csvToWords = function (text) {
     var rows = parseCSV(text);
     if (!rows.length) return [];
@@ -350,7 +351,7 @@
     var t = U.norm(w.type || 'core');
     w.type = /topic/.test(t) ? 'topic' : 'core';
     w.posKey = U.posKey(w.pos);
-    ['synonyms', 'distractors', 'family', 'readings', 'variants'].forEach(function (k) { if (!Array.isArray(w[k])) w[k] = []; });
+    ['synonyms', 'distractors', 'family', 'readings', 'variants', 'contrast'].forEach(function (k) { if (!Array.isArray(w[k])) w[k] = []; });
     w.topic = w.topic || 'general';
     return w;
   }
@@ -422,6 +423,34 @@
   /* ---- Chia "phần" cho bộ lớn (2026-12-26): mỗi phần tối đa `parts.maxWords` từ, chia đều, theo thứ tự xuất hiện trong bài đọc ---- */
   D.partId = function (setId, k) { return setId + '~p' + k; };
   D.parsePartId = function (id) { var m = /^(.*)~p(\d+)$/.exec(String(id || '')); return m ? { set: m[1], k: +m[2] } : null; };
+  /* Từ dễ nhầm (cột contrast = các từ cùng nhóm, cách nhau ;) luôn nằm CÙNG MỘT phần: gom thành "khối" rồi mới cắt (Uyên chốt 2026-12-26). */
+  function groupUnits(pos) {
+    var byKey = {}, parent = pos.map(function (_, i) { return i; });
+    pos.forEach(function (x, i) { byKey[x.w.word.toLowerCase()] = i; byKey[x.w.id] = i; });
+    function find(a) { while (parent[a] !== a) a = parent[a] = parent[parent[a]]; return a; }
+    pos.forEach(function (x, i) {
+      (x.w.contrast || []).forEach(function (t) {
+        var k = byKey[String(t).trim().toLowerCase()]; if (k == null) k = byKey[String(t).trim().toLowerCase().replace(/\s+/g, '-')];
+        if (k != null && k !== i) parent[find(i)] = find(k);
+      });
+    });
+    var groups = {}, order = [];
+    pos.forEach(function (x, i) { var r = find(i); if (!groups[r]) { groups[r] = { items: [], p: x.p, i: x.i }; order.push(groups[r]); } groups[r].items.push(x); });
+    return order.sort(function (a, b) { return a.p - b.p || a.i - b.i; });
+  }
+  // Cắt các khối thành phần ≤ max từ, kích cỡ gần bằng nhau (không có nhóm thì ra đúng 17+16+16 như chia đều, phần đầu nhỉnh hơn). Không cắt được → null.
+  function cutParts(units, total, max) {
+    var n = Math.ceil(total / max), out = [], k = 0, cur = [], left = total, partsLeft = n;
+    for (var u = 0; u < units.length; u++) {
+      var size = units[u].items.length, target = Math.ceil(left / partsLeft);
+      if (cur.length && partsLeft > 1 && cur.length + size > target && !(cur.length + size <= max && (cur.length + size - target) < (target - cur.length))) {
+        out.push(cur); left -= cur.length; partsLeft--; cur = [];
+      }
+      cur = cur.concat(units[u].items);
+    }
+    if (cur.length) out.push(cur);
+    return out.every(function (c) { return c.length <= max; }) && out.length <= n + 1 ? out : null;
+  }
   D.splitParts = function (rd, maxWords) {
     var max = maxWords || (CFG().parts && CFG().parts.maxWords) || 20;
     if (rd._parts && rd._partsMax === max) return rd._parts;
@@ -436,15 +465,12 @@
         return { w: w, p: last, i: i };
       });
       pos.sort(function (a, b) { return a.p - b.p || a.i - b.i; });
-      var n = Math.ceil(all.length / max), base = Math.floor(all.length / n), rem = all.length % n, at = 0;
-      res = [];
-      for (var k = 0; k < n; k++) {
-        var size = base + (k < rem ? 1 : 0);
-        var chunk = pos.slice(at, at + size).map(function (x) { return x.w; }); at += size;
-        chunk = chunk.map(function (w, i) { return { w: w, i: i }; })
+      res = cutParts(groupUnits(pos), all.length, max);
+      if (!res) res = cutParts(pos.map(function (x) { return { items: [x], p: x.p, i: x.i }; }), all.length, max);   // nhóm quá lớn: bỏ qua nhóm
+      res = res.map(function (chunk) {
+        return chunk.map(function (x, i) { return { w: x.w, i: i }; })
           .sort(function (a, b) { return (a.w.type === b.w.type ? 0 : a.w.type === 'core' ? -1 : 1) || a.i - b.i; }).map(function (x) { return x.w; });
-        res.push(chunk);
-      }
+      });
     }
     rd._parts = res; rd._partsMax = max;
     return res;

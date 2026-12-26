@@ -294,3 +294,5 @@ textarea.copy-in { resize: none; font-size: 1.1rem; }
 .today-line { font-weight: 700; color: var(--accent-d); margin-top: 4px; }
 .open-box select, .open-box input[type=date] { padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; font-size: .95rem; }
 .open-box table { width: 100%; border-collapse: collapse; } .open-box td, .open-box th { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+
+.contrast-note { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: #fff6d6; border: 1px solid #f1d98a; font-size: .95rem; text-align: left; }

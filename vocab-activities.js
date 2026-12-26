@@ -218,7 +218,9 @@
         return el('div', { class: 'face face-back' }, [
           el('div', { class: 'lab', text: 'Nghĩa tiếng Anh' }), el('div', { class: 'mean', text: w.en }),
           back === 'both' ? el('div', { class: 'lab vi-lab', text: 'Nghĩa tiếng Việt' }) : null, back === 'both' ? el('div', { class: 'mean vi', text: w.vi }) : null,
-          ex ? el('div', { class: 'ex', html: '“' + bolden(ex, w) + '”' }) : null, el('div', { class: 'meta' }, [el('span', { class: 'pos', text: w.pos || '' }), chipOf(w)])]);
+          ex ? el('div', { class: 'ex', html: '“' + bolden(ex, w) + '”' }) : null,
+          (w.contrastNote || (w.contrast && w.contrast.length)) ? el('div', { class: 'contrast-note' }, [el('b', { text: '⚖️ Dễ nhầm với: ' + (w.contrast || []).join(', ') }), w.contrastNote ? el('div', { text: w.contrastNote }) : null]) : null,
+          el('div', { class: 'meta' }, [el('span', { class: 'pos', text: w.pos || '' }), chipOf(w)])]);
       }
       function canNext() { return seen[1] && gateOk; }
       function checkGate() {
