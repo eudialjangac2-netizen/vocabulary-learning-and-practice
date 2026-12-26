@@ -132,7 +132,7 @@
     if (lv.scopes.both) return true;
     return typesIn(run).every(function (t) { return lv.scopes[t]; });
   }
-  function backTo(run) { return run.kind === 'review' ? '#/' : '#/run/' + run.id; }
+  function backTo(run) { return run.kind === 'review' ? '#/' : '#/run/' + encodeURIComponent(run.id); }
   function levelList(run) { return Act.LEVEL_ORDER[run.kind === 'test' ? 'test' : run.kind === 'core' ? 'core' : 'reading']; }
   function isUnlocked(run, key) {
     if (App.user.teacher && App.opts.unlockAll) return true;
@@ -674,7 +674,10 @@
   }
 
   /* ---------------- điều hướng ---------------- */
-  function go(h) { if (location.hash === h) route(); else location.hash = h; }
+  // So sánh dạng đã mã hoá: mã bộ có dấu cách (vd "CW test8") bị trình duyệt đổi thành %20,
+  // nên so chuỗi thô sẽ không khớp, gán hash lại giống hệt thì KHÔNG có hashchange => màn hình đứng im.
+  function normHash(h) { try { return encodeURI(decodeURI(h)); } catch (e) { return h; } }
+  function go(h) { if (normHash(location.hash) === normHash(h)) route(); else location.hash = h; }
   function route() {
     if (!App.user) { viewLogin(); return; }
     var h = (location.hash || '#/').replace(/^#/, ''), q = '', qi = h.indexOf('?');
