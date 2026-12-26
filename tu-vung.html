@@ -7,15 +7,20 @@
 <link rel="stylesheet" href="vocab-styles.css">
 </head>
 <body data-theme="core">
-<header id="top">
-  <div class="top-in">
-    <button id="btnHome" class="btn ghost small" type="button" hidden>🏠 Trang chủ</button>
-    <div class="brand"><span class="brand-ico">🔤</span> <span id="appName">Ruby Từ vựng</span></div>
-    <div id="who" class="who"></div>
-    <a id="backLink" class="btn ghost small" href="#" hidden>← Về bài đọc</a>
+<div id="shell">
+  <aside id="side" aria-label="Thanh công cụ" hidden></aside>
+  <div id="content">
+    <header id="top">
+      <div class="top-in">
+        <button id="btnHome" class="btn ghost small" type="button" hidden>🏠 Trang chủ</button>
+        <div class="brand"><span class="brand-ico">🔤</span> <span id="appName">Ruby Từ vựng</span></div>
+        <div id="who" class="who"></div>
+        <a id="backLink" class="btn ghost small" href="#" hidden>← Về bài đọc</a>
+      </div>
+    </header>
+    <main id="app" aria-live="polite"></main>
   </div>
-</header>
-<main id="app" aria-live="polite"></main>
+</div>
 
 <!-- Thứ tự nạp quan trọng: config → core → activities → app -->
 <script src="vocab-config.js"></script>
