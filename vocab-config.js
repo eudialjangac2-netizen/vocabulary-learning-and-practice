@@ -39,6 +39,10 @@ window.VOCAB.CONFIG = {
   passRate: { fc: 0.8, rec1: 0.8, rec1b: 0.8, rec2: 0.8, cmp1: 0.8, cmp2: 0.8,
               app1: 0.8, app2: 0.8, app3: 0.8, app4: 0.8, rev: 1 },
 
+  /* ---- Chia phần (2026-12-26): bộ có nhiều hơn maxWords từ được chia đều thành các phần ≤ maxWords từ (theo thứ tự xuất hiện trong bài đọc).
+     Phần k+1 chỉ mở khi xong Buổi 2 của phần k; Buổi 2 của mỗi phần mở từ ngày hôm sau (0h giờ Việt Nam) sau khi xong Buổi 1. ---- */
+  parts: { maxWords: 20, tzHours: 7 },
+
   /* ---- Khóa tuần tự giữa các cấp (giáo viên luôn được mở) ----
      Cấp sau mở khi cấp trước đạt mức đạt, hoặc sau valveAttempts lượt làm (van an toàn). */
   sequentialLock: true,

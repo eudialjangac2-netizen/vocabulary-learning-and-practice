@@ -279,3 +279,18 @@ textarea.copy-in { resize: none; font-size: 1.1rem; }
 .scr-gap { width: 18px; }
 .recall-en { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .bub-wrap, .bub-wrap .bubble { animation: none; } }
+
+/* ---- Chia phần (2026-12-26) ---- */
+.part-card { padding: 0; overflow: hidden; border-left: 6px solid var(--line); }
+.part-card > summary { list-style: none; cursor: pointer; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 18px; font-size: 1.05rem; }
+.part-card > summary::-webkit-details-marker { display: none; }
+.part-card > :not(summary) { margin-left: 18px; margin-right: 18px; }
+.part-card > :last-child { margin-bottom: 16px; }
+.part-card.part-open, .part-card.part-wait { border-left-color: var(--accent); }
+.part-card.part-done { border-left-color: var(--good); }
+.part-card.part-locked { opacity: .75; }
+.part-st { font-weight: 700; color: var(--accent-d); margin-left: auto; }
+.part-card .wl-box { margin: 6px 0; }
+.today-line { font-weight: 700; color: var(--accent-d); margin-top: 4px; }
+.open-box select, .open-box input[type=date] { padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; font-size: .95rem; }
+.open-box table { width: 100%; border-collapse: collapse; } .open-box td, .open-box th { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }

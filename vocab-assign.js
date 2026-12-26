@@ -19,18 +19,33 @@
       .then(function (r) { return r.json(); }).then(function (j) { clearTimeout(to); return j && j.ok ? { ok: true, rows: j.rows || [] } : { ok: false, rows: [] }; })
       .catch(function () { clearTimeout(to); return { ok: false, rows: [] }; });
   };
+  /* Ngày mở theo phần: dòng của trang "Giao từ" có set = "<mã bộ>~p<k>", word = "-", cột open = "now" | "d:YYYY-MM-DD" (cũng nhận YYYY-MM-DD, dd/mm/yyyy). */
+  A.parseOpen = function (v) {
+    v = String(v == null ? '' : v).trim(); if (!v) return null;
+    if (/^(now|mở ngay)$/i.test(v)) return { mode: 'now' };
+    var m = /^(?:d:)?(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v) || null, y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v))) { d = +m[1]; mo = +m[2]; y = +m[3]; }
+    else return null;
+    return { mode: 'date', y: y, m: mo, d: d, day: Math.floor(Date.UTC(y, mo - 1, d) / 864e5), iso: y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d };
+  };
+  A.openOf = function (setId, k) {   // → null (tự động) | {mode:'now'} | {mode:'date', day, iso}
+    var o = A.opens || {}; return o[String(setId).toLowerCase() + '~p' + k] || null;
+  };
   A.index = function (rows) {    // → { setId: { words: {word:1}, any: bool } }  ("-" = bộ này chưa giao từ nào)
-    var m = {};
+    var m = {}, opens = {};
     (rows || []).forEach(function (r) {
       var s = String(r.set || '').trim(); if (!s) return;
+      if (/~p\d+$/.test(s)) { var po = A.parseOpen(r.open); if (po) opens[s.toLowerCase()] = po; return; }
       var o = m[s] || (m[s] = { words: {}, count: 0 });
       if (r.word && r.word !== '-') { o.words[key(r.word)] = 1; o.count++; }
     });
+    A.lastOpens = opens;
     return m;
   };
   // học sinh: nạp danh sách của lớp mình
   A.loadForStudent = function (cls) {
-    return A.fetch(cls).then(function (r) { A.cls = cls; A.rows = r.rows; A.idx = A.index(r.rows); A.loaded = r.ok; return r.ok; });
+    return A.fetch(cls).then(function (r) { A.cls = cls; A.rows = r.rows; A.idx = A.index(r.rows); A.opens = A.lastOpens || {}; A.loaded = r.ok; return r.ok; });
   };
   /* Chương trình áp dụng "chưa giao = không thấy" (mặc định PET). Chương trình khác (IELTS) vẫn như cũ: bộ chưa có dòng giao nào thì thấy hết. */
   A.strict = function (program) { var l = CFG().assignStrict || ['PET']; return l.indexOf(program) >= 0; };
@@ -156,7 +171,7 @@
       st.idx = {}; if (!opts.withAssign || !st.cls) { render(); return; }
       status.textContent = 'Đang đọc danh sách đã giao của lớp ' + st.cls + '…';
       A.fetch(st.cls).then(function (r) {
-        st.idx = A.index(r.rows); st.fromSheet = r.ok;
+        st.idx = A.index(r.rows); st.opens = A.lastOpens || {}; st.fromSheet = r.ok;
         status.textContent = r.ok ? '' : '⚠️ Chưa đọc được trang "Giao từ" (chưa dán code Apps Script mới / chưa triển khai phiên bản mới / mất mạng). Trạng thái "Đã giao" có thể chưa đúng.';
         render();
       });
@@ -203,7 +218,7 @@
     wrap.appendChild(el('h3', { text: '📝 Chọn từ · Giao cho lớp · Xuất Word' }));
     wrap.appendChild(el('p', { class: 'dim', text: 'Chọn lớp, chọn Test hoặc từng Part, tích các từ rồi bấm Giao. Lớp chưa được giao từ nào ở một bộ thì học sinh thấy tất cả từ của bộ đó. Danh sách giao được lưu ở trang "Giao từ" trong Google Sheet.' }));
     var msg = el('p', { role: 'status', class: 'dim', id: 'assign-msg' });
-    var pk = A.picker({ programs: ctx.programs, classes: ctx.classes, withAssign: true, needClass: true });
+    var pk = A.picker({ programs: ctx.programs, classes: ctx.classes, withAssign: true, needClass: true, onChange: function () { if (typeof renderOpen === 'function') renderOpen(); } });
     function flash(t, bad) { msg.className = bad ? 'warn' : 'good-line'; msg.textContent = t; }
     function doSave(mode) {
       var cls = pk.state.cls;
@@ -227,7 +242,53 @@
       el('button', { class: 'btn primary', type: 'button', id: 'btn-assign', text: '✅ Giao các từ đã tích', onclick: function () { doSave('add'); } }),
       el('button', { class: 'btn ghost', type: 'button', id: 'btn-unassign', text: '↩ Bỏ giao các từ đã tích', onclick: function () { doSave('remove'); } }),
       ctx.exportFn ? el('button', { class: 'btn ghost', type: 'button', id: 'btn-export', text: '📄 Xuất file Word…', onclick: function () { ctx.exportFn(pk); } }) : null]);
-    wrap.appendChild(pk.node); wrap.appendChild(btns); wrap.appendChild(msg);
+    /* ---- Ngày mở theo phần (chỉ hiện với bộ có hơn maxWords từ, đã chia phần) ---- */
+    var openBox = el('div', { class: 'panel open-box', id: 'open-box', hidden: true }), openMsg = el('p', { role: 'status', class: 'dim', id: 'open-msg' }), openRows = [];
+    function todayIso() { var d = new Date(Date.now() + 7 * 3600e3); return d.toISOString().slice(0, 10); }
+    function renderOpen() {
+      var st = pk && pk.state; if (!st) return;
+      var sets = pk.scopeParts().filter(function (rd) { return D.splitParts(rd).length > 1; });
+      openBox.innerHTML = ''; openRows = [];
+      if (!st.cls || !sets.length) { openBox.hidden = true; return; }
+      openBox.hidden = false;
+      openBox.appendChild(el('h3', { text: '🗓 Ngày mở theo phần · lớp ' + st.cls }));
+      openBox.appendChild(el('p', { class: 'dim', text: 'Bộ lớn tự chia thành các phần (tối đa ' + ((CFG().parts && CFG().parts.maxWords) || 20) + ' từ). Để "Tự động" là mỗi em học theo lịch riêng (Buổi 2 mở từ hôm sau; phần sau mở khi xong Buổi 2 của phần trước). "Mở ngay" cho học liền trong một buổi trên lớp. "Chọn ngày" = không mở trước ngày đó.' }));
+      sets.forEach(function (rd) {
+        var ps = D.splitParts(rd), tb = el('table', {}, [el('tr', {}, [el('th', { text: 'Phần' }), el('th', { text: 'Số từ' }), el('th', { text: 'Các từ đầu' }), el('th', { text: 'Ngày mở cho cả lớp' })])]);
+        ps.forEach(function (ws, i) {
+          var k = i + 1, cur = (st.opens || {})[rd.id.toLowerCase() + '~p' + k] || null;
+          var sel = el('select', { 'aria-label': 'Ngày mở phần ' + k }, [['auto', 'Tự động theo từng em'], ['now', 'Mở ngay'], ['date', 'Chọn ngày…']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+          var dt = el('input', { type: 'date', value: cur && cur.iso ? cur.iso : todayIso(), 'aria-label': 'Ngày mở phần ' + k });
+          sel.value = cur ? cur.mode : 'auto'; dt.hidden = sel.value !== 'date';
+          sel.addEventListener('change', function () { dt.hidden = sel.value !== 'date'; });
+          openRows.push({ set: rd.id + '~p' + k, sel: sel, dt: dt });
+          tb.appendChild(el('tr', {}, [el('td', { text: 'Phần ' + k }), el('td', { text: String(ws.length) }), el('td', { class: 'dim', text: ws.slice(0, 3).map(function (w) { return w.word; }).join(', ') + (ws.length > 3 ? ', …' : '') }), el('td', {}, [sel, ' ', dt])]));
+        });
+        openBox.appendChild(el('h4', { text: rd.title })); openBox.appendChild(tb);
+      });
+      openBox.appendChild(el('div', { class: 'row' }, [el('button', { class: 'btn primary', type: 'button', id: 'btn-save-open', text: 'Lưu ngày mở', onclick: saveOpen })]));
+      openBox.appendChild(openMsg);
+    }
+    function saveOpen() {
+      var cls = pk.state.cls, items = [], want = {};
+      for (var i = 0; i < openRows.length; i++) {
+        var r = openRows[i], v = r.sel.value === 'now' ? 'now' : r.sel.value === 'date' ? 'd:' + r.dt.value : '';
+        if (r.sel.value === 'date' && !/^\d{4}-\d\d-\d\d$/.test(r.dt.value)) { openMsg.className = 'warn'; openMsg.textContent = 'Chọn ngày cho ' + r.set.replace(/~p/, ' · phần ') + ' nhé.'; return; }
+        items.push({ set: r.set, words: [], open: v }); want[r.set.toLowerCase()] = v ? A.parseOpen(v) : null;
+      }
+      openMsg.className = 'dim'; openMsg.textContent = 'Đang lưu…';
+      A.save(ctx.auth, cls, items).then(function () {
+        setTimeout(function () {
+          A.fetch(cls).then(function (res) {
+            A.index(res.rows); var got = A.lastOpens || {}, ok = res.ok;
+            Object.keys(want).forEach(function (k) { var a = want[k], b = got[k]; if ((a && a.mode) !== (b && b.mode) || (a && a.iso) !== (b && b.iso)) ok = false; });
+            if (ok) { pk.state.opens = got; openMsg.className = 'good-line'; openMsg.textContent = '✔ Đã lưu ngày mở cho lớp ' + cls + '.'; }
+            else { openMsg.className = 'warn'; openMsg.textContent = '⚠️ Chưa thấy dữ liệu mới trên Sheet. Thường do chưa dán code Apps Script mới và triển khai "Phiên bản mới" (cần có cột open ở trang "Giao từ").'; }
+          });
+        }, 1800);
+      }).catch(function (e) { openMsg.className = 'warn'; openMsg.textContent = '⚠️ ' + (e && e.message || e); });
+    }
+    wrap.appendChild(pk.node); wrap.appendChild(btns); wrap.appendChild(msg); wrap.appendChild(openBox); renderOpen();
     wrap.picker = pk;
     return wrap;
   };

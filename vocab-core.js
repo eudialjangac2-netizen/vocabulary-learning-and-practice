@@ -408,6 +408,7 @@
      (Sheet chưa đổi mã thì web vẫn chạy bằng mã cũ; đổi xong thì liên kết/tiến độ cũ vẫn dùng được). */
   D.canonId = function (id) {
     id = String(id || '');
+    var pp = D.parsePartId(id); if (pp) return D.partId(D.canonId(pp.set), pp.k);
     if (D.readingsById[id]) return id;
     var m = /^test(\d+)-part(\d+)$/i.exec(id), nid = m && 'hw-test' + m[1] + '-reading-part' + m[2];
     if (nid && D.readingsById[nid]) return nid;
@@ -417,6 +418,36 @@
   D.wordsOfReading = function (rid) {
     return D.words.filter(function (w) { return w.readings.indexOf(rid) >= 0; })
       .sort(function (a, b) { return (a.type === b.type ? 0 : a.type === 'core' ? -1 : 1); });
+  };
+  /* ---- Chia "phần" cho bộ lớn (2026-12-26): mỗi phần tối đa `parts.maxWords` từ, chia đều, theo thứ tự xuất hiện trong bài đọc ---- */
+  D.partId = function (setId, k) { return setId + '~p' + k; };
+  D.parsePartId = function (id) { var m = /^(.*)~p(\d+)$/.exec(String(id || '')); return m ? { set: m[1], k: +m[2] } : null; };
+  D.splitParts = function (rd, maxWords) {
+    var max = maxWords || (CFG().parts && CFG().parts.maxWords) || 20;
+    if (rd._parts && rd._partsMax === max) return rd._parts;
+    var all = D.words.filter(function (w) { return w.readings.indexOf(rd.id) >= 0; });   // thứ tự trên Sheet
+    var res;
+    if (all.length <= max) res = [D.wordsOfReading(rd.id)];
+    else {
+      var text = (rd.text || []).join('\n'), last = 0;
+      var pos = all.map(function (w, i) {
+        var m = U.findMatches(text, w);
+        if (m.length) last = m[0].start;                // không thấy trong bài: giữ vị trí của từ đứng trước trên Sheet
+        return { w: w, p: last, i: i };
+      });
+      pos.sort(function (a, b) { return a.p - b.p || a.i - b.i; });
+      var n = Math.ceil(all.length / max), base = Math.floor(all.length / n), rem = all.length % n, at = 0;
+      res = [];
+      for (var k = 0; k < n; k++) {
+        var size = base + (k < rem ? 1 : 0);
+        var chunk = pos.slice(at, at + size).map(function (x) { return x.w; }); at += size;
+        chunk = chunk.map(function (w, i) { return { w: w, i: i }; })
+          .sort(function (a, b) { return (a.w.type === b.w.type ? 0 : a.w.type === 'core' ? -1 : 1) || a.i - b.i; }).map(function (x) { return x.w; });
+        res.push(chunk);
+      }
+    }
+    rd._parts = res; rd._partsMax = max;
+    return res;
   };
   // opt = { programs: ['PET'] } — từ thuộc chương trình nào = chương trình của các bài chứa nó (từ chưa gắn bài: hiện cho mọi chương trình)
   D.programsOfWord = function (w) {
