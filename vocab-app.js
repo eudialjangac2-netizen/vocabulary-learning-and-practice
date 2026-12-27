@@ -98,11 +98,11 @@
   }
   function partStatus(run) {
     var st = partState(run), all = groupKeys(run, 1).concat(groupKeys(run, 2));
-    if (all.every(function (k) { return lvDone(run, k); })) return { code: 'done', label: '✅ Đã xong' };
-    if (!st.open) return { code: 'locked', label: '🔒 ' + st.why };
+    if (all.every(function (k) { return lvDone(run, k); })) return { code: 'done', label: 'Đã xong' };
+    if (!st.open) return { code: 'locked', label: st.why };
     var b1 = groupDone(run, 1);
-    if (b1 && st.waitB2) return { code: 'wait', label: '⏳ ' + st.b2why };
-    return { code: 'open', label: b1 ? '▶ Đang học · Buổi 2' : '▶ Đang học · Buổi 1' };
+    if (b1 && st.waitB2) return { code: 'wait', label: st.b2why };
+    return { code: 'open', label: b1 ? 'Đang học · Buổi 2' : 'Đang học · Buổi 1' };
   }
   function setProgress(rd) {
     var d = 0, t = 0; partRuns(rd).forEach(function (r) { var p = runProgress(r); d += p.done; t += p.total; });
@@ -381,7 +381,7 @@
     var err = el('div', { class: 'err', role: 'alert', text: msg || '' });
     function submit(e) { e.preventDefault(); login(nm.value, cd.value, err, U.$('#login-btn')); }
     mount(el('form', { class: 'panel login', onsubmit: submit }, [
-      el('div', { class: 'login-ico', text: '🔤' }), el('h1', { text: CFG().appName }),
+      el('div', { class: 'login-ico', text: 'R' }), el('h1', { text: CFG().appName }),
       el('p', { class: 'dim', text: 'Học từ vựng khoa học theo từng bước: thẻ từ → nhận biết → thông hiểu → vận dụng → ôn lại.' }),
       el('label', {}, ['Họ và tên', nm]), el('label', {}, ['Mã lớp', cd]), err,
       el('button', { class: 'btn primary big', type: 'submit', id: 'login-btn', text: 'Vào học' })]));
@@ -445,7 +445,7 @@
     var assignP = (!user.teacher && V.Assign && CFG().webhookUrl && user.classCode) ? V.Assign.loadForStudent(user.classCode).catch(function () { return false; }) : Promise.resolve(false);
     if (user.teacher || /[?&]debug=1/.test(location.search)) V.debug = V.debug || {};
     document.body.classList.toggle('is-student', !user.teacher);
-    whoEl.textContent = (user.teacher ? '👩‍🏫 ' : '🙂 ') + user.name + (user.teacher ? ' (giáo viên)' : '');
+    whoEl.textContent = user.name + (user.teacher ? ' (giáo viên)' : '');
     homeBtn.hidden = false;
     V.Logger.flush();
     Promise.all([S.pull(), assignP]).then(function () { route(); });
@@ -454,59 +454,59 @@
 
   function viewHome() {
     theme('core'); stopCurrent();
-    var q = location.search, wrap = el('div', { class: 'home' });
-    wrap.appendChild(el('div', { class: 'hello' }, [el('h1', { text: 'Chào ' + App.user.name + '!' }), el('p', { class: 'dim', text: 'Chọn một bộ từ để học. Mỗi bộ gồm 2 buổi: buổi 1 làm quen từ, buổi 2 vận dụng và ôn lại.' })]));
+    var wrap = el('div', { class: 'home' }), u = App.user;
+    wrap.appendChild(el('div', { class: 'hello' }, [el('h1', { text: 'Bộ từ của lớp' }),
+      el('p', { class: 'dim', text: 'Chào ' + u.name + '. ' + (u.teacher ? 'Danh sách bộ từ theo chương trình bạn phụ trách.' : 'Đây là các bộ từ cô đã giao cho lớp' + (u.classCode ? ' ' + u.classCode : '') + '. Mỗi bộ gồm 2 buổi: buổi 1 làm quen từ, buổi 2 vận dụng và ôn lại.') })]));
     if (App.flash) { wrap.appendChild(el('div', { class: 'panel msg warn', role: 'alert', text: App.flash })); App.flash = ''; }
-    if (App.user.teacher && (App.user.programs || D.PROGRAMS).length > 1) {
-      var all = App.user.programs || D.PROGRAMS;
+    if (u.teacher && (u.programs || D.PROGRAMS).length > 1) {
+      var all = u.programs || D.PROGRAMS;
       wrap.appendChild(el('div', { class: 'seg prog-pick' }, [['', 'Tất cả chương trình']].concat(all.map(function (p) { return [p, p]; })).map(function (o) {
         return el('button', { class: 'seg-b' + ((App.progPick || '') === o[0] ? ' on' : ''), type: 'button', text: o[1], onclick: function () { App.progPick = o[0]; viewHome(); } });
       })));
     }
-    // ôn cách quãng
-    var act = S.activeRevIds().length, due = S.dueIds().length;
+    // khối "Hôm nay": ôn cách quãng + các phần/buổi đang mở
+    var act = S.activeRevIds().length, due = S.dueIds().length, items = todayItems(), fil = filterActive(), rows = [];
     if (act) {
       var nd = S.nextDue(), dc = S.dueIds().filter(function (id) { return D.byId[id] && D.byId[id].type === 'core'; }).length;
-      wrap.appendChild(el('div', { class: 'card review-card ' + (due ? 'due' : '') }, [
-        el('div', { class: 'card-body' }, [el('h3', { text: '🔁 Ôn cách quãng' }),
-          el('p', { text: due ? due + ' từ đến hạn ôn lại (core ' + dc + ' · topic ' + (due - dc) + ') · mỗi buổi ~5 phút' : 'Hôm nay chưa có từ nào đến hạn. ' + (nd ? 'Từ tiếp theo đến hạn: ' + U.fmtDay(nd) + '.' : '') })]),
-        el('div', { class: 'card-act' }, [due ? el('button', { class: 'btn primary', type: 'button', text: 'Ôn ngay', onclick: function () { go('#/review'); } })
-          : el('button', { class: 'btn ghost', type: 'button', text: 'Ôn sớm', onclick: function () { go('#/review?early=1'); } })])]));
+      rows.push(el('div', { class: 'today-row review-card ' + (due ? 'due' : '') }, [ico('review'),
+        el('div', { class: 'today-main' }, [el('div', { class: 'today-t', text: 'Ôn cách quãng' }),
+          el('div', { class: 'dim', text: due ? due + ' từ đến hạn ôn lại (core ' + dc + ' · topic ' + (due - dc) + '), khoảng 5 phút' : 'Chưa có từ đến hạn.' + (nd ? ' Từ tiếp theo đến hạn ngày ' + U.fmtDay(nd) + '.' : '') })]),
+        due ? el('button', { class: 'btn primary', type: 'button', text: 'Ôn ngay', onclick: function () { go('#/review'); } })
+          : el('button', { class: 'btn ghost', type: 'button', text: 'Ôn sớm', onclick: function () { go('#/review?early=1'); } })]));
     }
-    var items = todayItems(), fil = filterActive();
-    if (items.length && !fil) wrap.appendChild(el('section', { class: 'panel today-box', 'aria-label': 'Việc hôm nay' }, [el('div', { class: 'today-h', text: 'Hôm nay em cần làm' }),
-      el('div', { class: 'today-chips' }, items.slice(0, 4).map(function (it) { return el('a', { class: 'today-chip', href: it.href, text: it.text }); }).concat(items.length > 4 ? [el('span', { class: 'dim', text: 'và ' + (items.length - 4) + ' việc khác trong danh sách bên dưới' })] : []))]));
-    wrap.appendChild(el('details', { class: 'inline-filter', open: fil ? true : null }, [el('summary', { text: '🔎 Lọc bộ từ' + (fil ? ' (đang lọc)' : '') }), filterBox('')]));
-    var grid = el('div', { class: 'cards' }), allSets = visibleSets(), sets = allSets.filter(function (rd) { return passesFilter(rd); }), lastUnit = null;
+    items.slice(0, 5).forEach(function (it) {
+      rows.push(el('div', { class: 'today-row' }, [ico('sets'), el('div', { class: 'today-main' }, [el('div', { class: 'today-t', text: it.text }), it.sub ? el('div', { class: 'dim', text: it.sub }) : null]),
+        it.href ? el('a', { class: 'btn primary', href: it.href, text: 'Học tiếp' }) : null]));
+    });
+    if (rows.length && !fil) wrap.appendChild(el('section', { class: 'panel today-box', 'aria-label': 'Việc hôm nay' }, [el('div', { class: 'today-h', text: 'Hôm nay' })].concat(rows,
+      items.length > 5 ? [el('div', { class: 'dim today-more', text: 'và ' + (items.length - 5) + ' việc khác trong danh sách bên dưới' })] : [])));
+    var grid = el('div', { class: 'cards' }), allSets = visibleSets(), sets = allSets.filter(function (rd) { return passesFilter(rd); }), unitN = {};
+    if (allSets.length >= FILTER_MIN) wrap.appendChild(el('details', { class: 'inline-filter', open: fil ? true : null }, [el('summary', { text: 'Lọc bộ từ' + (fil ? ' (đang lọc)' : '') }), filterBox('')]));
+    sets.forEach(function (rd) { if (rd.unit) unitN[rd.unit] = (unitN[rd.unit] || 0) + 1; });
     if (fil && allSets.length) wrap.appendChild(el('p', { class: 'dim filter-note', text: 'Đang hiển thị ' + sets.length + '/' + allSets.length + ' bộ theo bộ lọc.' }));
     if (!allSets.length) wrap.appendChild(el('div', { class: 'panel msg' }, [el('p', { text: D.readings.some(inScope)
       ? 'Lớp của em chưa được cô giao bộ từ nào. Khi cô giao, các bộ từ sẽ hiện ở đây nhé.'
       : 'Chưa có bộ từ nào cho chương trình ' + userPrograms().join(' / ') + '. Giáo viên nhập bài ở trang "Bài đọc" trong Google Sheet nhé.' })]));
-    function testCard(rd0) { if (fil) return; var c = buildTestCard(rd0); if (c) grid.appendChild(c); }
-    var lastRd = null;
+    var lastUnit = null, STL = { khoa: 'Chưa mở', moi: 'Chưa bắt đầu', dang: 'Đang học', xong: 'Đã xong' };
     sets.forEach(function (rd) {
-      if (rd.unit && rd.unit !== lastUnit) { if (lastRd && lastUnit) testCard(lastRd); grid.appendChild(el('h2', { class: 'grp unit-h', text: rd.unit })); lastUnit = rd.unit; }
-      lastRd = rd;
-      var run = readingRun(rd), split = isSplit(rd), p = split ? setProgress(rd) : runProgress(run), nc = run.words.filter(function (w) { return w.type === 'core'; }).length;
-      grid.appendChild(el('div', { class: 'card set-card', data: { theme: rd.theme || 'spring' } }, [
-        el('div', { class: 'card-body' }, [el('h3', { text: rd.title }), el('div', { class: 'dim', text: (rd.topic || '') + (split ? (rd.topic ? ' · ' : '') + partsOf(rd).length + ' phần' : '') }),
+      if (rd.unit && rd.unit !== lastUnit && unitN[rd.unit] > 1) grid.appendChild(el('h2', { class: 'grp unit-h', text: rd.unit }));
+      lastUnit = rd.unit;
+      var run = readingRun(rd), split = isSplit(rd), p = split ? setProgress(rd) : runProgress(run), nc = run.words.filter(function (w) { return w.type === 'core'; }).length, sc = setStatusCode(rd);
+      var btn = sc === 'khoa' ? el('button', { class: 'btn ghost', type: 'button', text: 'Xem lịch mở', onclick: function () { go('#/run/' + rd.id); } })
+        : el('button', { class: 'btn ' + (sc === 'xong' ? 'ghost' : 'primary'), type: 'button', text: sc === 'xong' ? 'Ôn lại' : p.done ? 'Học tiếp' : 'Bắt đầu', onclick: function () { go('#/run/' + rd.id); } });
+      grid.appendChild(el('div', { class: 'card set-card' }, [
+        el('div', { class: 'card-body' }, [el('div', { class: 'card-top' }, [el('h3', { text: rd.title }), el('span', { class: 'st st-' + sc, text: STL[sc] })]),
+          el('div', { class: 'dim', text: (rd.topic || '') + (split ? (rd.topic ? ' · ' : '') + partsOf(rd).length + ' phần' : '') + (rd.topic || split ? ' · ' : '') + run.words.length + ' từ' }),
           el('div', { class: 'chips' }, [chip('core', nc), chip('topic', run.words.length - nc)]),
           el('div', { class: 'prog' }, [el('i', { style: 'width:' + pct(p.done, p.total) + '%' })]),
           el('div', { class: 'dim', text: 'Đã xong ' + p.done + '/' + p.total + ' cấp' }),
           split ? el('div', { class: 'today-line', text: todayLine(rd) }) : null]),
-        el('div', { class: 'card-act' }, [el('button', { class: 'btn primary', type: 'button', text: p.done ? 'Học tiếp' : 'Bắt đầu', onclick: function () { go('#/run/' + rd.id); } })])]));
+        el('div', { class: 'card-act' }, [btn])]));
     });
-    if (lastRd && lastUnit) testCard(lastRd);
-    var core = scopedCore(), cs = { new: 0, learning: 0, solid: 0 };
-    core.forEach(function (w) { cs[S.wordStatus(w.id)]++; });
-    if (!fil && (core.length || App.user.teacher)) grid.appendChild(el('div', { class: 'card set-card core-card' }, [
-      el('div', { class: 'card-body' }, [el('h3', { text: '📚 Kho từ core tổng hợp' }), el('div', { class: 'dim', text: 'Mọi từ core của các bài Reading, cập nhật liên tục' }),
-        el('div', { class: 'chips' }, [chip('core', core.length), el('span', { class: 'chip', text: 'Chắc ' + cs.solid }), el('span', { class: 'chip', text: 'Đang học ' + cs.learning }), el('span', { class: 'chip', text: 'Mới ' + cs.new })])]),
-      el('div', { class: 'card-act' }, [el('button', { class: 'btn primary', type: 'button', text: 'Mở kho', onclick: function () { go('#/core'); } })])]));
     if (fil && allSets.length && !sets.length) wrap.appendChild(el('div', { class: 'panel msg' }, [el('p', { text: 'Không có bộ nào khớp bộ lọc.' })]));
     wrap.appendChild(grid);
-    var foot = el('div', { class: 'foot-row' }, [el('button', { class: 'btn ghost small', type: 'button', text: 'Đăng xuất', onclick: logout })]);
-    if (App.user.teacher) foot.insertBefore(el('button', { class: 'btn small', type: 'button', text: '🛠 Công cụ giáo viên', onclick: function () { go('#/teacher'); } }), foot.firstChild);
+    var foot = el('div', { class: 'foot-row mobile-only' }, [el('button', { class: 'btn ghost small', type: 'button', text: 'Đăng xuất', onclick: logout })]);
+    if (u.teacher) foot.insertBefore(el('button', { class: 'btn small', type: 'button', text: 'Công cụ giáo viên', onclick: function () { go('#/teacher'); } }), foot.firstChild);
     wrap.appendChild(foot);
     mount(wrap);
   }
@@ -570,7 +570,7 @@
       var st = partState(r);
       [1, 2].forEach(function (g) {
         det.appendChild(el('h2', { class: 'grp', text: g === 1 ? 'Buổi 1 · Làm quen từ' : 'Buổi 2 · Ôn lại và vận dụng' }));
-        if (g === 2) det.appendChild(el('p', { class: 'dim grp-note', text: st.waitB2 ? '⏳ ' + st.b2why + ' để nhớ lâu hơn.' : 'Học buổi 2 vào hôm sau để nhớ lâu hơn.' }));
+        if (g === 2) det.appendChild(el('p', { class: 'dim grp-note', text: st.waitB2 ? st.b2why + ' để nhớ lâu hơn.' : 'Học buổi 2 vào hôm sau để nhớ lâu hơn.' }));
         groupKeys(r, g).forEach(function (k) { det.appendChild(levelRow(r, k)); });
       });
       wrap.appendChild(det);
@@ -600,7 +600,7 @@
     var units = testUnits(base), pool = [], seen = {};
     units.forEach(function (u) { u.words.forEach(function (w) { if (!seen[w.id]) { seen[w.id] = 1; pool.push(w); } }); });
     var wrap = el('div', { class: 'run test-menu' });
-    wrap.appendChild(el('div', { class: 'run-head' }, [el('h1', { text: '🧩 Ôn cả ' + parts[0].unit }), el('div', { class: 'dim', text: 'Chỉ gồm từ của các phần em đã được mở. Không khoá thứ tự, làm lúc nào cũng được.' })]));
+    wrap.appendChild(el('div', { class: 'run-head' }, [el('h1', { text: 'Ôn cả ' + parts[0].unit }), el('div', { class: 'dim', text: 'Chỉ gồm từ của các phần em đã được mở. Không khoá thứ tự, làm lúc nào cũng được.' })]));
     if (!pool.length) { wrap.appendChild(el('div', { class: 'panel msg' }, [el('p', { text: 'Chưa có phần nào được mở để ôn. Học xong Buổi 1 của phần đầu tiên rồi quay lại nhé.' })])); mount(wrap); return; }
     var n = Math.min(12, pool.length);
     wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: '🎲 Ôn nhanh ' + n + ' từ ngẫu nhiên' }),
@@ -609,9 +609,9 @@
         var id = base + '~r', ids = U.shuffle(pool.slice()).slice(0, n).map(function (w) { return w.id; });
         App.testPick[id] = ids; delete S.d.runs[id]; S.save(); go('#/run/' + encodeURIComponent(id));
       } })]));
-    var box = el('div', { class: 'panel' }, [el('h3', { text: '📚 Ôn theo phần' }), el('p', { class: 'dim', text: 'Chọn một phần để ôn lại toàn bộ từ của phần đó.' })]);
+    var box = el('div', { class: 'panel' }, [el('h3', { text: 'Ôn theo phần' }), el('p', { class: 'dim', text: 'Chọn một phần để ôn lại toàn bộ từ của phần đó.' })]);
     units.forEach(function (u, i) {
-      box.appendChild(el('div', { class: 'lv-row open' }, [el('div', { class: 'lv-ico', text: '▶' }), el('div', { class: 'lv-main' }, [el('b', { text: u.label }), el('div', { class: 'dim', text: u.words.length + ' từ' })]),
+      box.appendChild(el('div', { class: 'lv-row open' }, [el('div', { class: 'lv-ico' }, [ico('play')]), el('div', { class: 'lv-main' }, [el('b', { text: u.label }), el('div', { class: 'dim', text: u.words.length + ' từ' })]),
         el('div', { class: 'lv-act' }, [el('button', { class: 'btn ghost', type: 'button', text: 'Ôn phần này', onclick: function () { go('#/run/' + encodeURIComponent(base + '~u' + (i + 1))); } })])]));
     });
     wrap.appendChild(box);
@@ -622,7 +622,7 @@
     var L = Act.LEVELS[key], av = avail(run, key), done = lvDone(run, key), lv = S.run(run.id).levels[key];
     var emptyRev = key === 'rev' && !idsFor(run, 'rev').length;
     var unlocked = isUnlocked(run, key), cls = 'lv-row ' + (!av.ok || emptyRev ? 'na' : done ? 'done' : unlocked ? 'open' : 'locked');
-    var icon = !av.ok || emptyRev ? '—' : done ? '✅' : unlocked ? '▶' : '🔒';
+    var icon = !av.ok || emptyRev ? '—' : ico(done ? 'tick' : unlocked ? 'play' : 'lock');
     var info = [];
     if (!av.ok) info.push(av.reason + ' — bỏ qua');
     else if (emptyRev) info.push('Không có từ nào cần ôn lại — bỏ qua');
@@ -636,7 +636,7 @@
         info.push(pst && !pst.open ? pst.why : pst && pst.waitB2 && L.group === 2 ? pst.b2why : 'Hoàn thành cấp trước để mở');
       }
     }
-    var row = el('div', { class: cls }, [el('div', { class: 'lv-ico', text: icon }), el('div', { class: 'lv-main' }, [el('b', { text: levelLabel(run, key) }), el('div', { class: 'dim', text: info.join(' · ') })])]);
+    var row = el('div', { class: cls }, [el('div', { class: 'lv-ico' }, [typeof icon === 'string' ? document.createTextNode(icon) : icon]), el('div', { class: 'lv-main' }, [el('b', { text: levelLabel(run, key) }), el('div', { class: 'dim', text: info.join(' · ') })])]);
     if (av.ok && !emptyRev) {
       var act = el('div', { class: 'lv-act' });
       var scope = App.scope[run.id + key] || 'both';
@@ -686,7 +686,7 @@
       el('li', { text: 'Lần ôn đầu: xem thẻ rồi trắc nghiệm hai chiều.' }),
       el('li', { text: 'Lần ôn sau: core nhìn nghĩa gõ lại từ, rồi điền từ vào câu; topic ghép từ với nghĩa.' }),
       el('li', { text: 'Làm sai thì từ đó quay lại và lần sau ôn từ đầu.' })]);
-    mount(el('div', { class: 'panel msg' }, [el('h3', { text: '🔁 Ôn lại ' + run.words.length + ' từ' + (early ? ' (ôn sớm)' : '') }),
+    mount(el('div', { class: 'panel msg' }, [el('h3', { text: 'Ôn lại ' + run.words.length + ' từ' + (early ? ' (ôn sớm)' : '') }),
       el('p', { class: 'dim', text: 'Chọn loại từ muốn ôn. Mỗi buổi tối đa ' + CFG().review.maxWords + ' từ (~5 phút); từ quá hạn lâu nhất được ôn trước' + (scope === 'both' ? ', core chiếm phần lớn.' : '.') }),
       seg, how,
       el('p', { class: 'words', text: run.words.map(function (w) { return (w.type === 'core' ? '● ' : '◆ ') + w.word; }).join('   ') }),
@@ -709,50 +709,78 @@
   }
   function viewCore() {
     stopCurrent(); theme('core');
-    var core = scopedCore(), wrap = el('div', { class: 'core' });
-    wrap.appendChild(el('div', { class: 'run-head' }, [
-      el('h1', { text: '📚 Kho từ core tổng hợp' }),
-      el('div', { class: 'dim', text: 'Gom mọi từ core của các bài Reading. Danh sách theo bài chỉ là bộ lọc của kho này (không nhân đôi dữ liệu). Dùng câu đơn thay cho đoạn văn dài.' })]));
-    var act = S.d.core.active;
+    var core = scopedCore(), wrap = el('div', { class: 'core' }), n = CFG().core.sessionSize;
+    wrap.appendChild(el('div', { class: 'run-head' }, [el('h1', { text: 'Kho từ core' }),
+      el('p', { class: 'dim', text: 'Mọi từ core của các bộ ' + (App.user.teacher ? 'trong chương trình' : 'em đã được giao') + ', gom một chỗ để ôn lâu dài.' })]));
+    var cs = { new: 0, learning: 0, solid: 0 }; core.forEach(function (w) { cs[S.wordStatus(w.id)]++; });
+    var tot = core.length || 1, act = S.d.core.active;
+    // buổi đang học
     if (act) {
-      var run = coreRun(act), p = runProgress(run);
-      wrap.appendChild(el('div', { class: 'card review-card' }, [
-        el('div', { class: 'card-body' }, [el('h3', { text: 'Buổi đang học: ' + run.title }), el('div', { class: 'dim', text: run.words.length + ' từ · xong ' + p.done + '/' + p.total + ' cấp' }),
-          el('p', { class: 'words', text: run.words.map(function (w) { return w.word; }).join(' · ') })]),
-        el('div', { class: 'card-act' }, [el('button', { class: 'btn primary', type: 'button', text: 'Tiếp tục', onclick: function () { go('#/run/' + run.id); } }),
-          p.done >= p.total ? el('button', { class: 'btn ghost', type: 'button', text: 'Kết thúc buổi này', onclick: function () { S.d.core.history.push({ created: act.created, no: act.no, ids: act.wordIds }); S.d.core.active = null; S.save(); viewCore(); } }) : null])]));
+      var arun = coreRun(act), ap = runProgress(arun);
+      wrap.appendChild(el('div', { class: 'panel core-active' }, [el('div', { class: 'today-h', text: 'Buổi đang học: ' + arun.title }), el('div', { class: 'dim', text: arun.words.length + ' từ · xong ' + ap.done + '/' + ap.total + ' cấp' }),
+        el('p', { class: 'words', text: arun.words.map(function (w) { return w.word; }).join(' · ') }),
+        el('div', { class: 'card-act' }, [el('button', { class: 'btn primary', type: 'button', text: 'Tiếp tục', onclick: function () { go('#/run/' + arun.id); } }),
+          ap.done >= ap.total ? el('button', { class: 'btn ghost', type: 'button', text: 'Kết thúc buổi này', onclick: function () { S.d.core.history.push({ created: act.created, no: act.no, ids: act.wordIds }); S.d.core.active = null; S.save(); viewCore(); } }) : null])]));
     }
-    // chọn buổi mới
-    var checks = {}, n = CFG().core.sessionSize;
-    var filterBox = el('div', { class: 'filters' }, D.readings.filter(inScope).map(function (rd) {
-      var cb = el('input', { type: 'checkbox', checked: true }); checks[rd.id] = cb;
-      return el('label', { class: 'fchk' }, [cb, ' ' + rd.title]);
-    }));
-    wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: act ? 'Hoặc bắt đầu buổi mới' : 'Bắt đầu một buổi mới' }),
-      el('p', { class: 'dim', text: 'Mỗi buổi ' + n + ' từ, ưu tiên: từ đến hạn ôn → từ chưa học → từ hay sai → từ lâu chưa gặp. Lọc theo bài:' }), filterBox,
-      el('button', { class: 'btn primary', type: 'button', text: 'Chọn ' + n + ' từ và bắt đầu', onclick: function () {
-        if (act && !confirm('Buổi đang học sẽ được đóng lại. Bắt đầu buổi mới?')) return;
-        var f = Object.keys(checks).filter(function (k) { return checks[k].checked; });
-        var ws = pickCore(n, f);
-        if (!ws.length) { alert('Không còn từ core nào để chọn.'); return; }
-        if (act) S.d.core.history.push({ created: act.created, no: act.no, ids: act.wordIds });
-        S.d.core.active = { created: Date.now(), no: S.d.core.history.length + 1, wordIds: ws.map(function (w) { return w.id; }) };
-        S.save(); go('#/run/core:' + S.d.core.active.created);
-      } })]));
+    // mức nhớ + bắt đầu buổi mới
+    var units = [], sel = {}, sets = visibleSets();
+    sets.forEach(function (rd) { var u = rd.unit || rd.title; if (units.indexOf(u) < 0) units.push(u); });
+    units.forEach(function (u) { sel[u] = true; });
+    var chipBox = el('div', { class: 'f-chips' });
+    function drawChips() {
+      chipBox.innerHTML = '';
+      var allOn = units.every(function (u) { return sel[u]; });
+      chipBox.appendChild(el('button', { class: 'f-chip' + (allOn ? ' on' : ''), type: 'button', 'aria-pressed': allOn ? 'true' : 'false', text: 'Tất cả', onclick: function () { units.forEach(function (u) { sel[u] = true; }); drawChips(); } }));
+      units.forEach(function (u) { chipBox.appendChild(el('button', { class: 'f-chip' + (sel[u] && !allOn ? ' on' : ''), type: 'button', 'aria-pressed': sel[u] && !allOn ? 'true' : 'false', text: u, onclick: function () {
+        if (allOn) { units.forEach(function (x) { sel[x] = false; }); }
+        sel[u] = !sel[u]; if (!units.some(function (x) { return sel[x]; })) units.forEach(function (x) { sel[x] = true; }); drawChips(); } })); });
+    }
+    drawChips();
+    function startNew() {
+      if (act && !confirm('Buổi đang học sẽ được đóng lại. Bắt đầu buổi mới?')) return;
+      var f = units.every(function (u) { return sel[u]; }) ? [] : sets.filter(function (rd) { return sel[rd.unit || rd.title]; }).map(function (rd) { return rd.id; });
+      var ws = pickCore(n, f);
+      if (!ws.length) { alert('Không còn từ core nào để chọn.'); return; }
+      if (act) S.d.core.history.push({ created: act.created, no: act.no, ids: act.wordIds });
+      S.d.core.active = { created: Date.now(), no: S.d.core.history.length + 1, wordIds: ws.map(function (w) { return w.id; }) };
+      S.save(); go('#/run/core:' + S.d.core.active.created);
+    }
+    var pctOf = function (x) { return Math.round(x / tot * 1000) / 10 + '%'; };
+    wrap.appendChild(el('section', { class: 'panel core-top' }, [
+      el('div', { class: 'core-top-row' }, [
+        el('div', { class: 'core-mem' }, [el('div', { class: 'dim', text: 'Mức nhớ của ' + core.length + ' từ core' }),
+          el('div', { class: 'mem-bar', role: 'img', 'aria-label': cs.solid + ' chắc, ' + cs.learning + ' đang học, ' + cs.new + ' mới' }, [el('i', { class: 'm-solid', style: 'width:' + pctOf(cs.solid) }), el('i', { class: 'm-learn', style: 'width:' + pctOf(cs.learning) }), el('i', { class: 'm-new', style: 'width:' + pctOf(cs.new) })]),
+          el('div', { class: 'mem-legend' }, [el('span', {}, [el('b', { text: String(cs.solid) }), ' chắc']), el('span', {}, [el('b', { text: String(cs.learning) }), ' đang học']), el('span', {}, [el('b', { text: String(cs.new) }), ' mới'])])]),
+        el('div', { class: 'core-start' }, [el('button', { class: 'btn primary big', type: 'button', text: act ? 'Bắt đầu buổi mới (' + n + ' từ)' : 'Bắt đầu buổi ' + n + ' từ', onclick: startNew }),
+          el('span', { class: 'dim', text: 'Ưu tiên từ đến hạn, chưa học, hay sai, lâu chưa gặp' })])]),
+      units.length > 1 ? el('details', { class: 'core-units' }, [el('summary', { text: 'Chỉ lấy từ trong một số bài' }), chipBox]) : null]));
     // sổ từ
-    var rows = core.slice().sort(function (a, b) {
-      var o = { learning: 0, new: 1, solid: 2 }, sa = o[S.wordStatus(a.id)], sb = o[S.wordStatus(b.id)];
-      if (sa !== sb) return sa - sb;
-      return ((S.peek(b.id) || {}).wrongTotal || 0) - ((S.peek(a.id) || {}).wrongTotal || 0);
-    });
-    var tb = el('table', { class: 'tbl wl' }, [el('tr', {}, [el('th', { text: 'Từ' }), el('th', { text: 'Nghĩa' }), el('th', { text: 'Số bài' }), el('th', { text: 'Lần sai' }), el('th', { text: 'Trạng thái' })])]);
-    var lab = { new: 'Mới', learning: 'Đang học', solid: 'Chắc' };
-    rows.forEach(function (w) {
-      var st = S.wordStatus(w.id), p = S.peek(w.id);
-      tb.appendChild(el('tr', {}, [el('td', {}, [el('b', { text: w.word }), el('div', { class: 'dim', text: w.pos || '' })]), el('td', { text: w.vi }), el('td', { text: String(w.readings.length) }),
-        el('td', { text: String(p ? p.wrongTotal : 0) }), el('td', {}, [el('span', { class: 'st st-' + st, text: lab[st] })])]));
-    });
-    wrap.appendChild(el('details', { class: 'panel wl-box', open: true }, [el('summary', { text: 'Sổ từ core (' + core.length + ' từ) — theo dõi qua nhiều bài' }), tb]));
+    var stF = 'all', qF = '', lab = { new: 'Mới', learning: 'Đang học', solid: 'Chắc' };
+    var tb = el('table', { class: 'tbl wl' }), bodyHost = el('div', { class: 'tbl-wrap' }, [tb]), segBox = el('div', { class: 'f-chips' });
+    var inp = el('input', { type: 'search', placeholder: 'Tìm từ hoặc nghĩa', 'aria-label': 'Tìm trong sổ từ', class: 'wl-search' });
+    function drawRows() {
+      var rows = core.filter(function (w) { return (stF === 'all' || S.wordStatus(w.id) === stF) && (!qF || lc(w.word).indexOf(qF) >= 0 || lc(w.vi).indexOf(qF) >= 0); }).sort(function (a, b) {
+        var o = { learning: 0, new: 1, solid: 2 }, sa = o[S.wordStatus(a.id)], sb = o[S.wordStatus(b.id)];
+        if (sa !== sb) return sa - sb;
+        return ((S.peek(b.id) || {}).wrongTotal || 0) - ((S.peek(a.id) || {}).wrongTotal || 0);
+      });
+      tb.innerHTML = '';
+      tb.appendChild(el('tr', {}, [el('th', { text: 'Từ' }), el('th', { text: 'Nghĩa' }), el('th', { text: 'Số bài' }), el('th', { text: 'Lần sai' }), el('th', { text: 'Mức nhớ' })]));
+      rows.forEach(function (w) {
+        var st = S.wordStatus(w.id), p = S.peek(w.id);
+        tb.appendChild(el('tr', {}, [el('td', {}, [el('b', { text: w.word }), el('div', { class: 'dim', text: w.pos || '' })]), el('td', { text: w.vi }), el('td', { text: String(w.readings.length) }),
+          el('td', { text: String(p ? p.wrongTotal : 0) }), el('td', {}, [el('span', { class: 'st st-' + st, text: lab[st] })])]));
+      });
+      if (!rows.length) tb.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'dim', text: 'Không có từ nào khớp.' })]));
+      segBox.innerHTML = '';
+      [['all', 'Tất cả', core.length], ['learning', 'Đang học', cs.learning], ['new', 'Mới', cs.new], ['solid', 'Chắc', cs.solid]].forEach(function (o) {
+        if (o[0] !== 'all' && !o[2] && stF !== o[0]) return;
+        segBox.appendChild(el('button', { class: 'f-chip' + (stF === o[0] ? ' on' : ''), type: 'button', 'aria-pressed': stF === o[0] ? 'true' : 'false', onclick: function () { stF = o[0]; drawRows(); } }, [o[1] + ' ', el('span', { class: 'f-n', text: String(o[2]) })]));
+      });
+    }
+    inp.addEventListener('input', function () { qF = lc(inp.value.trim()); drawRows(); });
+    drawRows();
+    wrap.appendChild(el('section', { class: 'panel wl-panel' }, [el('div', { class: 'wl-head' }, [el('h2', { text: 'Sổ từ core' }), inp, segBox]), bodyHost]));
     mount(wrap);
   }
 
@@ -776,7 +804,7 @@
     if (!App.user.teacher) { go('#/'); return; }
     stopCurrent(); theme('core');
     var wrap = el('div', { class: 'teacher' });
-    wrap.appendChild(el('div', { class: 'run-head' }, [el('h1', { text: '🛠 Công cụ giáo viên' })]));
+    wrap.appendChild(el('div', { class: 'run-head' }, [el('h1', { text: 'Công cụ giáo viên' })]));
     // chế độ thử
     var cb1 = el('input', { type: 'checkbox', checked: App.opts.unlockAll, onchange: function () { App.opts.unlockAll = this.checked; } });
     var cb2 = el('input', { type: 'checkbox', checked: V.state.showAnswers, onchange: function () { V.state.showAnswers = this.checked; } });
@@ -860,7 +888,7 @@
      THANH CÔNG CỤ BÊN TRÁI (2026-12-26): điều hướng + tìm + lọc, thu gọn được,
      ẩn khi đang làm bài (focus), điện thoại: thanh tab ở dưới
      ============================================================ */
-  var sideEl;
+  var sideEl, FILTER_MIN = 5;
   App.filter = { unit: '', kinds: {}, status: 'all', q: '' };
   var ICO = {
     home: '<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -870,6 +898,7 @@
     test: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
     me: '<path d="M5 21V10M12 21V4M19 21v-7"/>',
     assign: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    tick: '<path d="M5 12l5 5 9-10"/>', play: '<path d="M7 4l13 8-13 8z"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     check: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
     qa: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
     out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
@@ -943,14 +972,14 @@
       el('button', { class: 'side-toggle', type: 'button', id: 'side-toggle', 'aria-label': collapsed ? 'Mở rộng thanh công cụ' : 'Thu gọn thanh công cụ', title: collapsed ? 'Mở rộng' : 'Thu gọn',
         html: '<svg viewBox="0 0 24 24" aria-hidden="true">' + (collapsed ? ICO.right : ICO.left) + '</svg>',
         onclick: function () { var c = document.body.classList.toggle('side-collapsed'); U.lsSet('vocab.sideCollapsed', c ? '1' : '0'); renderSide(); } })]));
-    if (!u.teacher && act) {
-      sideEl.appendChild(el('a', { class: 'side-cta' + (due ? ' due' : ''), href: due ? '#/review' : '#/review?early=1', title: due ? 'Ôn hôm nay' : 'Ôn sớm' }, [ico('loop'), el('span', { class: 'lbl', text: due ? 'Ôn hôm nay · ' + due + ' từ' : 'Ôn sớm' })]));
+    if (!u.teacher && due) {
+      sideEl.appendChild(el('a', { class: 'side-cta due', href: '#/review', title: collapsed ? 'Ôn hôm nay' : null }, [ico('loop'), el('span', { class: 'lbl', text: 'Ôn hôm nay · ' + due + ' từ' })]));
     }
     var sw = el('label', { class: 'side-search lbl-only' }, [el('span', { class: 'sr-only', text: 'Tìm bộ từ' }), ico('search'), App.searchEl]);
     sideEl.appendChild(sw);
     function nav(k, href, icon, label, badge) {
       var on = key === k;
-      return el('a', { class: 'nav' + (on ? ' on' : ''), href: href, title: label, 'aria-current': on ? 'page' : null }, [ico(icon), el('span', { class: 'lbl', text: label }), badge ? el('span', { class: 'badge lbl', text: String(badge) }) : null]);
+      return el('a', { class: 'nav' + (on ? ' on' : ''), href: href, title: collapsed ? label : null, 'aria-current': on ? 'page' : null }, [ico(icon), el('span', { class: 'lbl', text: label }), badge ? el('span', { class: 'badge lbl', text: String(badge) }) : null]);
     }
     var items = [nav('sets', '#/', 'sets', 'Bộ từ của lớp'), nav('review', '#/review', 'review', 'Ôn cách quãng', due || null), nav('core', '#/core', 'core', 'Kho từ core'), nav('tests', '#/tests', 'test', 'Ôn cả Test'), nav('me', '#/me', 'me', 'Tiến độ của em')];
     sideEl.appendChild(el('nav', { class: 'side-nav', 'aria-label': 'Menu chính' }, items));
@@ -958,9 +987,9 @@
       sideEl.appendChild(el('nav', { class: 'side-nav side-teacher', 'aria-label': 'Công cụ giáo viên' }, [el('div', { class: 'f-label lbl', text: 'GIÁO VIÊN' }),
         nav('teacher-assign', '#/teacher?sec=assign', 'assign', 'Giao từ · ngày mở'), nav('teacher-qa', '#/teacher?sec=qa', 'qa', 'Chế độ kiểm tra (QA)'), nav('teacher-data', '#/teacher?sec=data', 'check', 'Kiểm tra dữ liệu')]));
     }
-    if (key === 'sets') sideEl.appendChild(filterBox('lbl-only'));
+    if (key === 'sets' && (visibleSets().length >= FILTER_MIN || filterActive())) sideEl.appendChild(filterBox('lbl-only'));
     sideEl.appendChild(el('div', { class: 'side-fill' }));
-    sideEl.appendChild(el('button', { class: 'nav side-out', type: 'button', onclick: logout, title: 'Đăng xuất' }, [ico('out'), el('span', { class: 'lbl', text: 'Đăng xuất' })]));
+    sideEl.appendChild(el('button', { class: 'nav side-out', type: 'button', onclick: logout, title: collapsed ? 'Đăng xuất' : null }, [ico('out'), el('span', { class: 'lbl', text: 'Đăng xuất' })]));
     if (hadFocus) { App.searchEl.focus(); }
   }
   function routeKeyOf(h, q) {
@@ -976,7 +1005,7 @@
     if (nUnits < 2) return null;
     var tr = testRun(base), nw = tr ? tr.words.length : 0, tnc = tr ? tr.words.filter(function (w) { return w.type === 'core'; }).length : 0;
     return el('div', { class: 'card set-card test-card' }, [
-      el('div', { class: 'card-body' }, [el('h3', { text: '🧩 Ôn cả ' + rd0.unit }), el('div', { class: 'dim', text: 'Ôn nhanh ~12 từ ngẫu nhiên hoặc ôn theo từng phần · không khoá thứ tự' }),
+      el('div', { class: 'card-body' }, [el('h3', { text: 'Ôn cả ' + rd0.unit }), el('div', { class: 'dim', text: 'Ôn nhanh ~12 từ ngẫu nhiên hoặc ôn theo từng phần · không khoá thứ tự' }),
         el('div', { class: 'chips' }, [chip('core', tnc), chip('topic', nw - tnc)]),
         el('div', { class: 'dim', text: nw ? 'Có ' + nw + ' từ của các phần đã mở' : 'Chưa có phần nào mở để ôn' })]),
       el('div', { class: 'card-act' }, [el('button', { class: 'btn primary', type: 'button', text: 'Chọn cách ôn', disabled: !nw, onclick: function () { go('#/run/' + encodeURIComponent(base)); } })])]);
@@ -1010,15 +1039,15 @@
   }
   // việc hôm nay (danh sách chip) cho trang chủ
   function todayItems() {
-    var out = [], due = S.dueIds().length;
-    if (due) out.push({ text: 'Ôn ' + due + ' từ đến hạn', href: '#/review' });
+    var out = [];
     visibleSets().forEach(function (rd) {
       if (!isSplit(rd)) return;
       partRuns(rd).forEach(function (r) {
-        var st = partState(r), b1 = groupDone(r, 1), b2 = groupDone(r, 2);
+        var st = partState(r), b1 = groupDone(r, 1), b2 = groupDone(r, 2), t = rd.title + ' · Phần ' + r.partNo;
         if (b2 || !st.open) return;
-        if (!b1) out.push({ text: rd.title + ' · Phần ' + r.partNo + ' · Buổi 1', href: '#/run/' + encodeURIComponent(rd.id) });
-        else if (!st.waitB2) out.push({ text: rd.title + ' · Phần ' + r.partNo + ' · Buổi 2', href: '#/run/' + encodeURIComponent(rd.id) });
+        if (!b1) out.push({ text: t + ' · Buổi 1', href: '#/run/' + encodeURIComponent(rd.id) });
+        else if (!st.waitB2) out.push({ text: t + ' · Buổi 2', href: '#/run/' + encodeURIComponent(rd.id) });
+        else out.push({ text: t + ' · Buổi 2', sub: st.b2why, href: null });
       });
     });
     return out;
