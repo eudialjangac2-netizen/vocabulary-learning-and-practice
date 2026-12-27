@@ -411,3 +411,13 @@ body.focus #side { display: none; }
 .core-active .words { margin: 8px 0; }
 @media (max-width: 860px) { .mobile-only { display: flex; } }
 .brand-ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff; font-weight: 800; font-size: .95rem; }
+
+/* Đăng nhập bằng mã học sinh */
+.login h1 { margin: 0; font-size: 1.5rem; } .login .dim { margin: 2px 0 14px; }
+.login .hint { display: block; margin-top: 6px; font-weight: 400; font-size: .85rem; color: var(--dim); }
+.login input.bad { border-color: var(--bad); }
+.login .err:not(:empty) { background: #fde7e4; color: #a12a1e; border-radius: 10px; padding: 10px 12px; font-size: .92rem; text-align: left; line-height: 1.45; }
+.login .btn.big { width: 100%; min-height: 52px; margin-top: 8px; }
+.login-foot { margin-top: 14px; font-size: .85rem; color: var(--dim); }
+.linkish { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent-d); text-decoration: underline; cursor: pointer; min-height: 32px; }
+.login-ico { width: 44px; height: 44px; font-size: 1.25rem; border-radius: 12px; margin: 0 auto 10px; }

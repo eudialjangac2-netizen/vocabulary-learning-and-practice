@@ -373,32 +373,62 @@
   /* ============================================================
      CÁC MÀN HÌNH
      ============================================================ */
-  function viewLogin(msg) {
+  /* ---------- Đăng nhập (2026-12-27): học sinh chỉ nhập MÃ HỌC SINH; giáo viên có lối riêng (mã + mật khẩu) ---------- */
+  // mode: 'student' (mặc định) | 'teacher' | 'old' (họ tên + mã lớp: chỉ khi trang tính/Apps Script chưa sẵn sàng)
+  App.viewLogin = function (msg, mode) { viewLogin(msg, mode); };
+  function viewLogin(msg, mode) {
     theme('core'); stopCurrent();
     whoEl.textContent = ''; homeBtn.hidden = true; renderSide();
-    var nm = el('input', { type: 'text', id: 'login-name', placeholder: 'Họ và tên', autocomplete: 'name', value: U.lsGet('vocab.lastName') || '' });
-    var cd = el('input', { type: 'text', id: 'login-code', placeholder: 'Mã lớp', autocomplete: 'off', autocapitalize: 'characters' });
-    var err = el('div', { class: 'err', role: 'alert', text: msg || '' });
-    function submit(e) { e.preventDefault(); login(nm.value, cd.value, err, U.$('#login-btn')); }
-    mount(el('form', { class: 'panel login', onsubmit: submit }, [
-      el('div', { class: 'login-ico', text: 'R' }), el('h1', { text: CFG().appName }),
-      el('p', { class: 'dim', text: 'Học từ vựng khoa học theo từng bước: thẻ từ → nhận biết → thông hiểu → vận dụng → ôn lại.' }),
-      el('label', {}, ['Họ và tên', nm]), el('label', {}, ['Mã lớp', cd]), err,
-      el('button', { class: 'btn primary big', type: 'submit', id: 'login-btn', text: 'Vào học' })]));
-    (U.lsGet('vocab.lastName') ? cd : nm).focus();
+    if (!mode) mode = App.loginMode || 'student';
+    if (mode === 'student' && (!CFG().webhookUrl || CFG().loginFromSheet === false)) mode = 'old';
+    App.loginMode = mode;
+    var err = el('div', { class: 'err', role: 'alert', text: msg || '' }), btn = el('button', { class: 'btn primary big', type: 'submit', id: 'login-btn', text: 'Vào học' });
+    var head = [el('div', { class: 'login-ico', text: 'R' }), el('h1', { text: CFG().appName }), el('p', { class: 'dim', text: 'Học từ vựng theo từng bước' })];
+    var form;
+    if (mode === 'student') {
+      var cd = el('input', { type: 'text', id: 'login-student', placeholder: 'Ví dụ: C260123AB', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-describedby': 'login-hint' });
+      if (msg) cd.className = 'bad';
+      form = el('form', { class: 'panel login', onsubmit: function (e) { e.preventDefault(); loginStudent(cd.value, err, btn, cd); } }, head.concat([
+        el('label', {}, ['Mã học sinh', cd, el('span', { class: 'hint', id: 'login-hint', text: 'Mã gồm C260, 3 số và 2 chữ cái viết tắt tên.' })]), err, btn,
+        el('div', { class: 'login-foot' }, ['Quên mã? Hỏi giáo viên của em. · ', el('button', { class: 'linkish', type: 'button', id: 'to-teacher', text: 'Giáo viên đăng nhập', onclick: function () { viewLogin('', 'teacher'); } })])]));
+      mount(form); cd.focus();
+    } else {
+      var teacher = mode === 'teacher';
+      var nm = el('input', { type: 'text', id: 'login-name', placeholder: teacher ? 'Mã giáo viên' : 'Họ và tên', autocomplete: teacher ? 'username' : 'name', value: teacher ? '' : (U.lsGet('vocab.lastName') || '') });
+      var cd2 = el('input', { type: teacher ? 'password' : 'text', id: 'login-code', placeholder: teacher ? 'Mật khẩu' : 'Mã lớp', autocomplete: teacher ? 'current-password' : 'off', autocapitalize: teacher ? 'none' : 'characters' });
+      form = el('form', { class: 'panel login', onsubmit: function (e) { e.preventDefault(); login(nm.value, cd2.value, err, btn, mode); } }, head.concat([
+        el('label', {}, [teacher ? 'Mã giáo viên' : 'Họ và tên', nm]), el('label', {}, [teacher ? 'Mật khẩu' : 'Mã lớp', cd2]), err, btn,
+        teacher ? el('div', { class: 'login-foot' }, [el('button', { class: 'linkish', type: 'button', id: 'to-student', text: 'Quay lại đăng nhập học sinh', onclick: function () { viewLogin('', 'student'); } })]) : null]));
+      mount(form); (nm.value ? cd2 : nm).focus();
+    }
+  }
+  function webhookJson(query) {
+    var u = CFG().webhookUrl;
+    if (!u || CFG().loginFromSheet === false) return Promise.resolve({ state: 'off' });
+    var url = u + (u.indexOf('?') >= 0 ? '&' : '?') + query + '&t=' + Date.now();
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, to = ctl && setTimeout(function () { ctl.abort(); }, 9000);
+    return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.json(); }).then(function (j) { clearTimeout(to); return { state: 'json', j: j }; })
+      .catch(function () { clearTimeout(to); return { state: 'net' }; });
   }
   // Hỏi Apps Script (trang "Giáo viên" + "Lớp"). state: 'ok' | 'bad' (sai mã) | 'off' (chưa cài trang / chưa triển khai bản mới) | 'net' (mất mạng)
   function lookupLogin(name, code) {
-    var u = CFG().webhookUrl;
-    if (!u || CFG().loginFromSheet === false) return Promise.resolve({ state: 'off' });
-    var url = u + (u.indexOf('?') >= 0 ? '&' : '?') + 'action=login&name=' + encodeURIComponent(name) + '&code=' + encodeURIComponent(code) + '&t=' + Date.now();
-    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, to = ctl && setTimeout(function () { ctl.abort(); }, 9000);
-    return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.json(); }).then(function (j) {
-      clearTimeout(to);
+    return webhookJson('action=login&name=' + encodeURIComponent(name) + '&code=' + encodeURIComponent(code)).then(function (r) {
+      if (r.state !== 'json') return r;
+      var j = r.j;
       if (j && j.ok && (j.role === 'teacher' || j.role === 'student')) return { state: 'ok', j: j };
       if (j && j.reason === 'no_match') return { state: 'bad' };
       return { state: 'off' };
-    }).catch(function () { clearTimeout(to); return { state: 'net' }; });
+    });
+  }
+  // Tra MÃ HỌC SINH (Apps Script bản mới trả v:2; bản cũ không có v → coi là 'off' để quay về form cũ, tránh báo sai mã oan)
+  function lookupStudent(code) {
+    return webhookJson('action=login&student=' + encodeURIComponent(code)).then(function (r) {
+      if (r.state !== 'json') return r;
+      var j = r.j;
+      if (j && j.ok && j.role === 'student') return { state: 'ok', j: j };
+      if (j && j.v >= 2) return { state: j.reason === 'no_class' ? 'noclass' : j.reason === 'not_configured' ? 'off' : 'bad' };
+      return { state: 'off' };
+    });
   }
   function legacyLogin(nm, cd) {          // dự phòng khi trang "Giáo viên"/"Lớp" chưa có: dùng mã trong vocab-config.js
     var t = CFG().teacher;
@@ -406,25 +436,62 @@
     if (CFG().studentCode && cd.toLowerCase() === CFG().studentCode.toLowerCase()) return { name: nm, classCode: CFG().studentCode.toUpperCase(), teacher: false, program: CFG().studentProgram || 'IELTS' };
     return null;
   }
-  async function login(name, code, errEl, btn) {
+  // Tiến độ lưu trong trình duyệt theo "mã lớp + tên". Học sinh trước đây tự gõ tên; nay tên lấy từ Sheet nên có thể khác chút
+  // (thiếu tên đệm, đổi dấu…). Nếu chưa có dữ liệu ở khoá mới thì SAO CHÉP từ khoá cũ gần nhất cùng lớp (không xoá khoá cũ).
+  function migrateLegacyKey(user) {
+    try {
+      var nk = S.keyOf(user); if (localStorage.getItem(nk)) return;
+      var prefix = S.keyOf({ classCode: user.classCode, name: '' }), toks = U.norm(user.name).split(' ').filter(String), best = null, bestScore = 0;
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k.indexOf(prefix) !== 0 || k === nk || /\.T$/.test(k)) continue;
+        var ot = k.slice(prefix.length).split(' ').filter(String), inter = ot.filter(function (t) { return toks.indexOf(t) >= 0; }).length, uni = ot.length + toks.length - inter, sc = uni ? inter / uni : 0;
+        if (sc > bestScore) { bestScore = sc; best = k; }
+      }
+      if (best && bestScore >= 0.5) localStorage.setItem(nk, localStorage.getItem(best));
+    } catch (e) { /* bỏ qua */ }
+  }
+  function enter(user) {
+    U.lsSet('vocab.lastName', user.teacher ? '' : user.name);
+    try { sessionStorage.setItem('vocab.session', JSON.stringify(user)); } catch (e) { /* bỏ qua */ }
+    start(user);
+  }
+  async function loginStudent(code, errEl, btn, inp) {
+    var cd = String(code || '').trim().replace(/\s+/g, '');
+    if (!cd) { errEl.textContent = 'Nhập mã học sinh nhé.'; inp.className = 'bad'; return; }
+    errEl.textContent = ''; inp.className = ''; btn.disabled = true; btn.textContent = 'Đang kiểm tra…';
+    var r = await lookupStudent(cd);
+    btn.disabled = false; btn.textContent = 'Vào học';
+    if (r.state === 'ok') {
+      var j = r.j, user = { name: j.name || cd.toUpperCase(), studentCode: String(j.studentCode || cd).toUpperCase(), classCode: String(j.classCode || '').toUpperCase(), teacher: false, program: j.program || 'IELTS' };
+      migrateLegacyKey(user); enter(user); return;
+    }
+    if (r.state === 'off') { viewLogin('Hệ thống đăng nhập đang được cập nhật. Em nhập họ tên và mã lớp nhé.', 'old'); return; }
+    inp.className = 'bad';
+    errEl.textContent = r.state === 'net' ? 'Chưa kiểm tra được mã (mạng yếu?). Thử lại sau vài giây nhé.'
+      : r.state === 'noclass' ? 'Mã này chưa được gán lớp. Hỏi giáo viên nhé.' : 'Chưa tìm thấy mã này. Em kiểm tra lại chữ và số, hoặc hỏi giáo viên nhé.';
+  }
+  async function login(name, code, errEl, btn, mode) {
+    var teacherMode = mode === 'teacher';
     var nm = String(name || '').trim().replace(/\s+/g, ' '), cd = String(code || '').trim();
-    if (!nm || !cd) { errEl.textContent = 'Nhập đủ họ tên và mã lớp nhé.'; return; }
+    if (!nm || !cd) { errEl.textContent = teacherMode ? 'Nhập đủ mã giáo viên và mật khẩu nhé.' : 'Nhập đủ họ tên và mã lớp nhé.'; return; }
     errEl.textContent = ''; if (btn) { btn.disabled = true; btn.textContent = 'Đang kiểm tra…'; }
     var r = await lookupLogin(nm, cd), user = null;
     if (btn) { btn.disabled = false; btn.textContent = 'Vào học'; }
+    var badMsg = teacherMode ? 'Mã giáo viên hoặc mật khẩu chưa đúng.' : 'Mã lớp chưa đúng. Hỏi giáo viên nhé.';
     if (r.state === 'ok') {
       var j = r.j;
+      if (teacherMode && j.role !== 'teacher') { errEl.textContent = badMsg; return; }
       user = j.role === 'teacher'
         ? { name: j.name || nm, classCode: 'GV', teacher: true, programs: j.programs && j.programs.length ? j.programs : D.PROGRAMS.slice(), classes: j.classes || [], auth: { teacher: nm, password: cd } }
         : { name: nm, classCode: String(j.classCode || cd).toUpperCase(), teacher: false, program: j.program || 'IELTS' };
-    } else if (r.state === 'bad') { errEl.textContent = 'Mã lớp chưa đúng. Hỏi giáo viên nhé.'; return; }
+    } else if (r.state === 'bad') { errEl.textContent = badMsg; return; }
     else {
       user = legacyLogin(nm, cd);
-      if (!user) { errEl.textContent = r.state === 'net' ? 'Chưa kiểm tra được mã lớp (mạng yếu?). Thử lại sau vài giây nhé.' : 'Mã lớp chưa đúng. Hỏi giáo viên nhé.'; return; }
+      if (user && teacherMode && !user.teacher) user = null;
+      if (!user) { errEl.textContent = r.state === 'net' ? 'Chưa kiểm tra được (mạng yếu?). Thử lại sau vài giây nhé.' : badMsg; return; }
     }
-    U.lsSet('vocab.lastName', user.teacher ? '' : nm);
-    try { sessionStorage.setItem('vocab.session', JSON.stringify(user)); } catch (e) { /* bỏ qua */ }
-    start(user);
+    enter(user);
   }
   /* Đổi mã bộ từ (testN-partM → hw-testN-reading-partM; thẻ "Ôn cả Test" theo unit mới): chuyển tiến độ cũ sang mã mới, không mất kết quả. */
   function migrateRunIds() {
@@ -450,7 +517,7 @@
     V.Logger.flush();
     Promise.all([S.pull(), assignP]).then(function () { route(); });
   }
-  function logout() { stopCurrent(); try { sessionStorage.removeItem('vocab.session'); } catch (e) { /* bỏ qua */ } App.user = null; App.filter = { unit: '', kinds: {}, status: 'all', q: '' }; if (App.searchEl) App.searchEl.value = ''; location.hash = ''; renderSide(); viewLogin(); }
+  function logout() { stopCurrent(); try { sessionStorage.removeItem('vocab.session'); } catch (e) { /* bỏ qua */ } App.user = null; App.loginMode = 'student'; App.filter = { unit: '', kinds: {}, status: 'all', q: '' }; if (App.searchEl) App.searchEl.value = ''; location.hash = ''; renderSide(); viewLogin(); }
 
   function viewHome() {
     theme('core'); stopCurrent();
