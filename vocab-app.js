@@ -262,7 +262,7 @@
       'Kết quả': event === 'completed' ? (d.passed ? 'Đạt' : 'Chưa đạt (tạm dừng)') : 'Đang làm',
       'Từ sai': event === 'completed' ? (d.wrongWords.join(', ') || '-') : '-',
       'Số lần chuyển tab': d.tabs, 'Thời gian làm (giây)': event === 'completed' ? Math.round((d.t1 - d.t0) / 1000) : '-',
-      'Chương trình': progLabel(run)
+      'Chương trình': progLabel(run), 'Mã học sinh': App.user.studentCode || '-'
     });
   }
   function logWords(run, key, rows, t) {
@@ -518,7 +518,7 @@
     whoEl.textContent = user.name + (user.teacher ? ' (giáo viên)' : '');
     homeBtn.hidden = false;
     V.Logger.flush();
-    Promise.all([S.pull(), assignP]).then(function () { route(); });
+    Promise.all([S.pull(), assignP]).then(function () { if (user.teacher && !/^#\/./.test(location.hash || '')) location.hash = '#/teacher?sec=progress'; else route(); });
   }
   function logout() { stopCurrent(); try { sessionStorage.removeItem('vocab.session'); } catch (e) { /* bỏ qua */ } App.user = null; App.loginMode = 'student'; App.filter = { unit: '', kinds: {}, status: 'all', q: '' }; if (App.searchEl) App.searchEl.value = ''; location.hash = ''; renderSide(); viewLogin(); }
 
@@ -604,9 +604,9 @@
     var order = levelList(run), cur = 0;
     [1, 2].forEach(function (g) {
       var keys = order.filter(function (k) { return Act.LEVELS[k].group === g && !(Act.LEVELS[k].needs === 'apply' && !avail(run, k).ok); });
-      wrap.appendChild(el('h2', { class: 'grp', text: g === 1 ? 'Buổi 1 · Làm quen từ' : 'Buổi 2 · Ôn lại và vận dụng' }));
-      if (g === 2) wrap.appendChild(el('p', { class: 'dim grp-note', text: 'Nên học buổi 2 sau buổi 1 vài giờ hoặc vào hôm sau để nhớ lâu hơn.' }));
-      keys.forEach(function (k) { wrap.appendChild(levelRow(run, k)); });
+      wrap.appendChild(grpHead(g, keys, run));
+      wrap.appendChild(el('p', { class: 'dim grp-note', text: g === 1 ? 'Làm lần lượt từ trên xuống. Xong cấp nào thì mở cấp kế tiếp.' : 'Nên học buổi 2 sau buổi 1 vài giờ hoặc vào hôm sau để nhớ lâu hơn.' }));
+      wrap.appendChild(lvList(run, keys));
     });
     if (CFG().readingUrl && run.kind === 'reading') wrap.appendChild(el('p', {}, [el('a', { class: 'btn ghost small', href: CFG().readingUrl.replace('{id}', run.id), text: 'Về bài đọc →' })]));
     mount(wrap);
@@ -639,9 +639,10 @@
       det.appendChild(el('details', { class: 'wl-box' }, [el('summary', { text: 'Xem danh sách ' + r.words.length + ' từ của phần này' }), tb]));
       var st = partState(r);
       [1, 2].forEach(function (g) {
-        det.appendChild(el('h2', { class: 'grp', text: g === 1 ? 'Buổi 1 · Làm quen từ' : 'Buổi 2 · Ôn lại và vận dụng' }));
-        if (g === 2) det.appendChild(el('p', { class: 'dim grp-note', text: st.waitB2 ? st.b2why + ' để nhớ lâu hơn.' : 'Học buổi 2 vào hôm sau để nhớ lâu hơn.' }));
-        groupKeys(r, g).forEach(function (k) { det.appendChild(levelRow(r, k)); });
+        var gk = groupKeys(r, g);
+        det.appendChild(grpHead(g, gk, r));
+        det.appendChild(el('p', { class: 'dim grp-note', text: g === 1 ? 'Làm lần lượt từ trên xuống. Xong cấp nào thì mở cấp kế tiếp.' : st.waitB2 ? st.b2why + ' để nhớ lâu hơn.' : 'Học buổi 2 vào hôm sau để nhớ lâu hơn.' }));
+        det.appendChild(lvList(r, gk));
       });
       wrap.appendChild(det);
     });
@@ -680,13 +681,25 @@
         App.testPick[id] = ids; delete S.d.runs[id]; S.save(); go('#/run/' + encodeURIComponent(id));
       } })]));
     var box = el('div', { class: 'panel' }, [el('h3', { text: 'Ôn theo phần' }), el('p', { class: 'dim', text: 'Chọn một phần để ôn lại toàn bộ từ của phần đó.' })]);
+    var ulist = el('div', { class: 'lv-list' }); box.appendChild(ulist);
     units.forEach(function (u, i) {
-      box.appendChild(el('div', { class: 'lv-row open' }, [el('div', { class: 'lv-ico' }, [ico('play')]), el('div', { class: 'lv-main' }, [el('b', { text: u.label }), el('div', { class: 'dim', text: u.words.length + ' từ' })]),
+      ulist.appendChild(el('div', { class: 'lv-row open' }, [el('div', { class: 'lv-ico' }, [ico('play')]), el('div', { class: 'lv-main' }, [el('b', { text: u.label }), el('div', { class: 'dim', text: u.words.length + ' từ' })]),
         el('div', { class: 'lv-act' }, [el('button', { class: 'btn ghost', type: 'button', text: 'Ôn phần này', onclick: function () { go('#/run/' + encodeURIComponent(base + '~u' + (i + 1))); } })])]));
     });
     wrap.appendChild(box);
     wrap.appendChild(el('p', {}, [el('button', { class: 'btn ghost small', type: 'button', text: '← Về trang chủ', onclick: function () { go('#/'); } })]));
     mount(wrap);
+  }
+  // Tiêu đề nhóm (Buổi 1/Buổi 2) + số cấp đã xong; các dòng cấp nằm chung MỘT khung trắng, ngăn bằng đường kẻ mảnh
+  function grpHead(g, keys, run) {
+    var n = 0, tot = 0;
+    keys.forEach(function (k) { if (avail(run, k).ok && !(k === 'rev' && !idsFor(run, 'rev').length)) { tot++; if (lvDone(run, k)) n++; } });
+    return el('div', { class: 'grp-head' }, [el('h2', { class: 'grp', text: g === 1 ? 'Buổi 1 · Làm quen từ' : 'Buổi 2 · Ôn lại và vận dụng' }), el('span', { class: 'grp-count', text: n + ' / ' + tot + ' cấp' })]);
+  }
+  function lvList(run, keys) {
+    var box = el('div', { class: 'lv-list' });
+    keys.forEach(function (k) { box.appendChild(levelRow(run, k)); });
+    return box;
   }
   function levelRow(run, key) {
     var L = Act.LEVELS[key], av = avail(run, key), done = lvDone(run, key), lv = S.run(run.id).levels[key];
@@ -703,7 +716,8 @@
       if (lv && lv.valve && !lv.passed) info.push('Đã tạm dừng — cần đạt mức đạt mới mở cấp sau');
       if (!unlocked) {
         var pst = run.partNo ? partState(run) : null;
-        info.push(pst && !pst.open ? pst.why : pst && pst.waitB2 && L.group === 2 ? pst.b2why : 'Hoàn thành cấp trước để mở');
+        var wait = pst && !pst.open ? pst.why : pst && pst.waitB2 && L.group === 2 ? pst.b2why : '';
+        if (wait) info.push(wait);
       }
     }
     var row = el('div', { class: cls }, [el('div', { class: 'lv-ico' }, [typeof icon === 'string' ? document.createTextNode(icon) : icon]), el('div', { class: 'lv-main' }, [el('b', { text: levelLabel(run, key) }), el('div', { class: 'dim', text: info.join(' · ') })])]);
@@ -1063,12 +1077,13 @@
       var on = key === k;
       return el('a', { class: 'nav' + (on ? ' on' : ''), href: href, title: collapsed ? label : null, 'aria-current': on ? 'page' : null }, [ico(icon), el('span', { class: 'lbl', text: label }), badge ? el('span', { class: 'badge lbl', text: String(badge) }) : null]);
     }
-    var items = [nav('sets', '#/', 'sets', 'Bộ từ của lớp'), nav('review', '#/review', 'review', 'Ôn cách quãng', due || null), nav('core', '#/core', 'core', 'Kho từ core'), nav('tests', '#/tests', 'test', 'Ôn cả Test'), nav('me', '#/me', 'me', 'Tiến độ của em')];
-    sideEl.appendChild(el('nav', { class: 'side-nav', 'aria-label': 'Menu chính' }, items));
+    var items = [nav('sets', '#/', 'sets', 'Bộ từ của lớp'), nav('review', '#/review', 'review', 'Ôn cách quãng', due || null), nav('core', '#/core', 'core', 'Kho từ core'), nav('tests', '#/tests', 'test', 'Ôn cả Test')];
+    if (!u.teacher) items.push(nav('me', '#/me', 'me', 'Tiến độ của em'));   // giáo viên không có "tiến độ của em": xem tiến độ HỌC SINH ở mục bên dưới
     if (u.teacher) {
       sideEl.appendChild(el('nav', { class: 'side-nav side-teacher', 'aria-label': 'Công cụ giáo viên' }, [el('div', { class: 'f-label lbl', text: 'GIÁO VIÊN' }),
-        nav('teacher-assign', '#/teacher?sec=assign', 'assign', 'Giao từ · ngày mở'), nav('teacher-qa', '#/teacher?sec=qa', 'qa', 'Chế độ kiểm tra (QA)'), nav('teacher-data', '#/teacher?sec=data', 'check', 'Kiểm tra dữ liệu')]));
-    }
+        nav('teacher-progress', '#/teacher?sec=progress', 'me', 'Học sinh & tiến độ'), nav('teacher-assign', '#/teacher?sec=assign', 'assign', 'Giao từ · ngày mở'), nav('teacher-qa', '#/teacher?sec=qa', 'qa', 'Chế độ kiểm tra (QA)'), nav('teacher-data', '#/teacher?sec=data', 'check', 'Kiểm tra dữ liệu')]));
+      sideEl.appendChild(el('nav', { class: 'side-nav side-try', 'aria-label': 'Dùng thử như học sinh' }, [el('div', { class: 'f-label lbl', text: 'DÙNG THỬ NHƯ HỌC SINH' })].concat(items)));
+    } else sideEl.appendChild(el('nav', { class: 'side-nav', 'aria-label': 'Menu chính' }, items));
     if (key === 'sets' && (visibleSets().length >= FILTER_MIN || filterActive())) sideEl.appendChild(filterBox('lbl-only'));
     sideEl.appendChild(el('div', { class: 'side-fill' }));
     sideEl.appendChild(el('button', { class: 'nav side-out', type: 'button', onclick: logout, title: collapsed ? 'Đăng xuất' : null }, [ico('out'), el('span', { class: 'lbl', text: 'Đăng xuất' })]));
@@ -1151,7 +1166,8 @@
     else if (h === '/core') viewCore();
     else if (h === '/review') viewReview(/early=1/.test(q));
     else if (h === '/tests') viewTests();
-    else if (h === '/me') viewMe();
+    else if (h === '/me') { if (App.user.teacher) go('#/teacher?sec=progress'); else viewMe(); }
+    else if (h === '/teacher' && /sec=progress/.test(q)) { if (!App.user.teacher) go('#/'); else V.Progress.view(); }
     else if (h === '/teacher') { viewTeacher(); var sec = /sec=(\w+)/.exec(q), tg = sec && document.getElementById('sec-' + sec[1]); if (tg) tg.scrollIntoView(); }
     else viewHome();
   }
@@ -1183,6 +1199,7 @@
         el('p', { class: 'dim', text: 'Kiểm tra đường dẫn trong vocab-config.js và các file trong thư mục vocab-data/.' })]));
     });
   }
+  App.i = { user: function () { return App.user; }, stopCurrent: stopCurrent, theme: theme, mount: mount, partRuns: partRuns, levelList: levelList, avail: avail, levelLabel: levelLabel, typesIn: typesIn, webhookJson: webhookJson };
   App.boot = boot; App.go = go; App.playLevel = playLevel; App.idsFor = idsFor; App.getRun = getRun; App.pickCore = pickCore; App.avail = avail;
   document.addEventListener('DOMContentLoaded', boot);
 })(window);
