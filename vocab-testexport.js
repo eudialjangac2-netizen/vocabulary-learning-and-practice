@@ -141,7 +141,11 @@
       left.appendChild(el('div', { class: 'tex-act' }, [
         el('button', { class: 'btn primary', type: 'button', id: 'ex-go', text: 'Tải file Word', disabled: st.model ? null : true, onclick: function () {
           if (!st.model) return; X.download(st.model, 'kiem-tra-tu-vung.docx'); st.note = '✔ Đã tạo file: ' + st.model.sections.length + ' phần, ' + X.countItems(st.model) + ' câu.'; drawNote(); } }),
-        el('button', { class: 'btn ghost', type: 'button', id: 'ex-shuffle', text: 'Xáo lại đề', disabled: st.model ? null : true, onclick: function () { guard(function () { /* tạo lại với cùng cài đặt */ }); } })]));
+        el('button', { class: 'btn ghost', type: 'button', id: 'ex-shuffle', text: 'Xáo lại đề', disabled: st.model ? null : true, onclick: function () { guard(function () { /* tạo lại với cùng cài đặt */ }); } }),
+        el('button', { class: 'btn ghost', type: 'button', id: 'ex-reset', text: 'Đặt lại mặc định', title: 'Đưa cài đặt về như ban đầu, vẫn giữ bộ và phần đã chọn', disabled: st.rdId ? null : true, onclick: function () {
+          var did = false;   // giữ bộ + phần đang chọn; Core/Topic về "Cả hai", số câu về gợi ý, hai ô tick về mặc định, rồi tạo lại đề
+          guard(function () { did = true; st.kind = 'both'; st.hint = false; st.key = true; resetCounts(); });
+          if (did) { st.note = '✔ Đã đặt lại cài đặt mặc định.'; drawNote(); } } })]));
       left.appendChild(el('p', { class: 'good-line', id: 'tex-note', role: 'status' }));
       drawNote();
     }

@@ -930,7 +930,7 @@
       };
       rd.readAsText(f, 'utf-8');
     });
-    if (sec === 'data') wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Bảng từ' }),
+    if (sec === 'data') wrap.appendChild(el('div', { class: 'panel', id: 'sec-csv' }, [el('h3', { text: 'Bảng từ' }),
       el('p', { text: D.source === 'sheet' ? '✔ Đang đọc bảng từ trực tiếp từ trang "Bảng từ" trong Google Sheet (' + D.words.length + ' từ). Sửa trên Sheet, tải lại trang này là thấy.' : 'Đang dùng file words.json (' + D.words.length + ' từ).' }),
       D.sourceNote ? el('p', { class: 'warn', text: 'Lưu ý: ' + D.sourceNote }) : null,
       el('p', { text: D.readingsSource === 'sheet' ? '✔ Bài đọc và đoạn vận dụng đang đọc từ trang "Bài đọc" / "Đoạn vận dụng" trong Google Sheet (' + D.readings.length + ' bài).' : 'Bài đọc đang dùng readings.json trên GitHub (chưa có bài nào ở trang "Bài đọc" của Sheet).' }),
@@ -939,7 +939,7 @@
       el('div', { class: 'row' }, [file, el('button', { class: 'btn ghost small', type: 'button', text: 'Tải bảng từ hiện tại (CSV)', onclick: function () { download('bang-tu.csv', wordsToCSV(D.words), 'text/csv'); } })]), out]));
     // webhook
     var whOut = el('div', { class: 'dim', role: 'status' });
-    if (sec === 'data') wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Ghi Google Sheet' }),
+    if (sec === 'data') wrap.appendChild(el('div', { class: 'panel', id: 'sec-sheet' }, [el('h3', { text: 'Ghi Google Sheet' }),
       el('p', { text: V.Logger.enabled() ? '✔ Đã cấu hình webhook. Kết quả ghi vào các trang: "Từ vựng", "Từ vựng - chi tiết" (và "Từ khó" sau khi chạy tổng hợp).' : 'Lưu ý: chưa dán địa chỉ Apps Script vào vocab-config.js (webhookUrl) — kết quả chưa được ghi lên Sheet.' }),
       el('div', { class: 'row' }, [el('button', { class: 'btn ghost small', type: 'button', text: 'Kiểm tra kết nối Google Sheet', onclick: function () { testWebhook(whOut); } })]),
       whOut,
@@ -1186,6 +1186,7 @@
     else if (h === '/teacher' && /sec=export/.test(q)) { if (!App.user.teacher) go('#/'); else V.TestExport.view(); }
     else if (h === '/teacher') { var sec = /sec=(\w+)/.exec(q); viewTeacher(sec && sec[1]); }
     else viewHome();
+    if (V.Tour && App.user.teacher) V.Tour.onRoute();
   }
 
   /* ---------------- khởi động ---------------- */

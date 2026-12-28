@@ -569,3 +569,33 @@ body.side-collapsed #side .side-grp-h { justify-content: center; padding: 0; }
 .tex-kc.edited { background: #fff4e2; outline: 2px solid #e8a35c; border-radius: 4px; padding: 0 4px; }
 .tex-remind { margin: 4px 10px 8px; font-family: Inter, system-ui, sans-serif; font-size: .82rem; color: #8a4300; background: #fff4e2; border-radius: 8px; padding: 6px 10px; }
 @media (max-width: 1000px) { .tex-grid { grid-template-columns: 1fr; } .tex-sheet { padding: 22px 16px; } }
+
+/* ===== Hướng dẫn cho giáo viên (vocab-tour.js, 29/12/2026) ===== */
+.tour-host { position: relative; }
+.tour-host > p { max-width: calc(100% - 170px); }
+.tour-hbtn { position: absolute; top: 6px; right: 0; display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border: 0; border-radius: 99px; background: #f7edf1; color: var(--accent-d); font-weight: 700; cursor: pointer; }
+.tour-hbtn:hover { background: var(--accent-soft); } .tour-hbtn[aria-expanded="true"] { background: var(--accent); color: #fff; }
+.tour-dot { position: absolute; top: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+.tour-menu { position: absolute; right: 0; top: 54px; width: 340px; max-width: calc(100vw - 24px); background: #fff; border-radius: 18px; box-shadow: 0 12px 40px rgba(90, 30, 55, .22); padding: 12px; z-index: 60; display: flex; flex-direction: column; gap: 2px; }
+.tour-mh { font-weight: 800; font-size: 1.05rem; color: var(--accent-d); padding: 6px 14px 8px; }
+.tour-mi { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; }
+.tour-mi:hover, .tour-mi:focus-visible, .tour-mi.cur { background: var(--accent-soft); } .tour-mi.cur { color: var(--accent-d); }
+.tour-mt b { display: block; font-weight: 600; } .tour-mi.cur .tour-mt b { font-weight: 700; } .tour-mt small { display: block; color: var(--dim); font-size: .8rem; }
+.tour-new { font-size: .7rem; font-weight: 700; color: var(--accent-d); background: var(--accent-soft); border-radius: 99px; padding: 2px 8px; }
+.tour-mi.cur .tour-new { background: #fff; }
+.tour-sep { height: 1px; background: #f3e3ea; margin: 6px 10px; } .tour-mnote { margin: 8px 14px 2px; font-size: .8rem; color: var(--dim); line-height: 1.45; }
+.tour-shield { position: fixed; inset: 0; z-index: 9000; background: transparent; } .tour-shield.dim { background: rgba(43, 34, 48, .58); }
+.tour-hole { position: fixed; z-index: 9001; display: none; border-radius: 16px; box-shadow: 0 0 0 4000px rgba(43, 34, 48, .58); outline: 3px solid var(--accent); outline-offset: 2px; pointer-events: none; }
+.tour-pop { position: fixed; z-index: 9002; background: #fff; border-radius: 18px; box-shadow: 0 14px 44px rgba(0, 0, 0, .35); padding: 18px 20px; display: flex; flex-direction: column; gap: 9px; color: var(--ink); }
+.tour-pop:focus { outline: none; }
+.tour-pop h2 { margin: 0; font-size: 1.1rem; } .tour-text { margin: 0; line-height: 1.55; font-size: .95rem; } .tour-wait { margin: 0; color: var(--dim); }
+.tour-top { display: flex; justify-content: space-between; align-items: center; } .tour-count { font-size: .8rem; font-weight: 700; color: var(--accent-d); }
+.tour-x { border: 0; background: none; color: var(--dim); font-size: .8rem; cursor: pointer; padding: 4px; }
+.tour-dots { display: flex; gap: 6px; } .tour-dots span { width: 8px; height: 8px; border-radius: 99px; background: #ecd3dd; } .tour-dots span.on { width: 22px; background: var(--accent); } .tour-dots span.done { background: var(--accent); }
+.tour-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.tour-pop[data-side]::before { content: ""; position: absolute; width: 18px; height: 18px; background: #fff; transform: rotate(45deg); border-radius: 3px; top: calc(var(--ay, 40px) - 9px); }
+.tour-pop[data-side="right"]::before { left: -8px; } .tour-pop[data-side="left"]::before { right: -8px; }
+@media (max-width: 860px) { .tour-hl { display: none; } .tour-hbtn { padding: 0 11px; } .tour-host > p { max-width: calc(100% - 56px); } }
+
+/* nút "Đặt lại mặc định" ở màn Xuất đề */
+.tex-act { flex-wrap: wrap; } .tex-act .btn { white-space: nowrap; } .tex-act .btn.primary { flex: 1 1 100%; } .tex-act .btn.ghost { flex: 1; }
