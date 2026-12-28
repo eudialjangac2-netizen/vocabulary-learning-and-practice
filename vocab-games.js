@@ -29,11 +29,11 @@
       while (alive && !ctx.aborted) {
         var ok = await play();
         if (!alive || ctx.aborted) break;
-        if (ok) { fails = 0; n++; } else if (++fails >= ((CFG().listen && CFG().listen.failLimit) || 2)) { st.silent = true; if (holder) holder.appendChild(el('div', { class: 'dim small', text: '🔇 Máy không phát được âm thanh — hãy xem gợi ý trên màn hình.' })); break; }
+        if (ok) { fails = 0; n++; } else if (++fails >= ((CFG().listen && CFG().listen.failLimit) || 2)) { st.silent = true; if (holder) holder.appendChild(el('div', { class: 'dim small' }, [V.ico('mute'), ' Máy không phát được âm thanh — hãy xem gợi ý trên màn hình.'])); break; }
         if (n >= g.loopCap) {
           await new Promise(function (r) {
             resume = r;
-            btn = el('button', { class: 'btn ghost small', type: 'button', text: '▶ Nghe tiếp', onclick: function () { r(); } });
+            btn = el('button', { class: 'btn ghost small', type: 'button', onclick: function () { r(); } }, [V.ico('play'), ' Nghe tiếp']);
             if (holder) holder.appendChild(btn);
           });
           if (btn) { btn.remove(); btn = null; } resume = null; n = 0;
@@ -73,7 +73,7 @@
   function ready(ctx, label, i, n, firstEver, it, o) {
     return new Promise(function (resolve) {
       clear(ctx.stage);
-      var b = el('button', { class: 'btn primary big', type: 'button', id: 'game-ready', text: '▶ Sẵn sàng', onclick: function () { document.removeEventListener('keydown', onKey); resolve(); } });
+      var b = el('button', { class: 'btn primary big', type: 'button', id: 'game-ready', onclick: function () { document.removeEventListener('keydown', onKey); resolve(); } }, [V.ico('play'), ' Sẵn sàng']);
       function onKey(e) { if (e.key === 'Enter') b.click(); }
       document.addEventListener('keydown', onKey);
       ctx.stage.appendChild(el('div', { class: 'q-card game-ready' }, [head(label, i, n),
@@ -179,7 +179,7 @@
       var input = sentence ? el('textarea', { rows: 2, class: 'dict-in copy-in' }) : el('input', { type: 'text', class: 'dict-in copy-in' });
       [['autocomplete', 'off'], ['autocapitalize', 'none'], ['autocorrect', 'off'], ['spellcheck', 'false'], ['aria-label', sentence ? 'Gõ lại câu' : 'Gõ lại cụm']].forEach(function (a) { input.setAttribute(a[0], a[1]); });
       var submit = el('button', { class: 'btn primary', type: 'button', id: 'copy-submit', text: 'Nộp' });
-      var replay = el('button', { class: 'btn ghost small', type: 'button', id: 'copy-replay', text: '🔊 Nghe lại', onclick: function () { V.Audio.speak(it.text, { rate: CFG().audio.dictationRate }); input.focus(); } });
+      var replay = el('button', { class: 'btn ghost small', type: 'button', id: 'copy-replay', onclick: function () { V.Audio.speak(it.text, { rate: CFG().audio.dictationRate }); input.focus(); } }, [V.ico('sound'), ' Nghe lại']);
       var fb = el('div', { class: 'fb', role: 'status' }), skip = el('button', { class: 'btn ghost small', type: 'button', id: 'copy-skip', text: 'Bỏ qua mục này →', hidden: true });
       function end(skipped) { document.removeEventListener('keydown', onKey); V.Audio.stop(); resolve({ wrong: wrong, skipped: !!skipped }); }
       function doSubmit() {
@@ -294,7 +294,7 @@
     }
     return [w].concat(cand);
   }
-  var SPEEDS = { slow: ['🐢 Chậm', 1.35], mid: ['🚶 Vừa', 1], fast: ['🐇 Nhanh', 0.75] };
+  var SPEEDS = { slow: ['Chậm', 1.35], mid: ['Vừa', 1], fast: ['Nhanh', 0.75] };
   function bubbleOne(ctx, it, i, n, listWords) {
     return new Promise(function (resolve) {
       clear(ctx.stage);
@@ -349,7 +349,7 @@
       }
       function drawControls() {
         clear(controls);
-        controls.appendChild(el('button', { class: 'btn ghost small', type: 'button', id: 'bub-still', text: ctx.stillBubbles ? '🌊 Cho bóng bay' : '⏸ Bóng đứng yên', onclick: function () { ctx.stillBubbles = !ctx.stillBubbles; drawControls(); startField(); } }));
+        controls.appendChild(el('button', { class: 'btn ghost small', type: 'button', id: 'bub-still', text: ctx.stillBubbles ? 'Cho bóng bay' : 'Bóng đứng yên', onclick: function () { ctx.stillBubbles = !ctx.stillBubbles; drawControls(); startField(); } }));
         if (!ctx.stillBubbles) Object.keys(SPEEDS).forEach(function (k) {
           controls.appendChild(el('button', { class: 'btn small ' + (ctx.bubbleSpeed === k ? 'primary' : 'ghost'), type: 'button', 'data-speed': k, text: SPEEDS[k][0], onclick: function () { ctx.bubbleSpeed = k; drawControls(); startField(); } }));
         });

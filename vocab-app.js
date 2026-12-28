@@ -118,7 +118,7 @@
       if (!b1) todo.push('Phần ' + r.partNo + ' Buổi 1');
       else if (!st.waitB2) todo.push('Phần ' + r.partNo + ' Buổi 2');
     });
-    if (!left) return 'Đã xong cả bộ 🎉';
+    if (!left) return 'Đã xong cả bộ';
     if (todo.length) return 'Hôm nay: ' + todo.join(' · ');
     return 'Hôm nay đã xong · mai học tiếp' + (closed ? ' (' + closed.charAt(0).toLowerCase() + closed.slice(1) + ')' : '');
   }
@@ -349,9 +349,9 @@
     var order = levelList(run), i = order.indexOf(key), nextKey = null, j;
     if (run.kind !== 'review') for (j = i + 1; j < order.length; j++) if (!(Act.LEVELS[order[j]].optional && run.kind !== 'test') && avail(run, order[j]).ok && !(order[j] === 'rev' && !idsFor(run, 'rev').length)) { nextKey = order[j]; break; }
     var acc = pct(r.firstOk, r.words.length);
-    var emoji = r.valve ? '🌱' : acc >= 90 ? '🌟' : acc >= 80 ? '🎉' : '👍';
+    var rIco = r.valve ? 'sprout' : acc >= 90 ? 'star' : acc >= 80 ? 'okc' : 'thumb';
     var box = el('div', { class: 'panel result' }, [
-      el('div', { class: 'big-emoji', text: emoji }),
+      el('div', { class: 'big-ico ' + (r.valve ? 'warn' : 'ok'), 'aria-hidden': 'true' }, [ico(rIco)]),
       el('h2', { text: r.valve ? 'Tạm dừng — cấp này chưa xong, cần làm lại để mở cấp sau' : 'Hoàn thành!' }),
       el('div', { class: 'stats' }, [
         el('div', { class: 'stat' }, [el('b', { text: r.firstOk + '/' + r.words.length }), el('span', { text: 'từ đúng ngay lần đầu (' + acc + '%)' })]),
@@ -673,7 +673,7 @@
     wrap.appendChild(el('div', { class: 'run-head' }, [el('h1', { text: 'Ôn cả ' + parts[0].unit }), el('div', { class: 'dim', text: 'Chỉ gồm từ của các phần em đã được mở. Không khoá thứ tự, làm lúc nào cũng được.' })]));
     if (!pool.length) { wrap.appendChild(el('div', { class: 'panel msg' }, [el('p', { text: 'Chưa có phần nào được mở để ôn. Học xong Buổi 1 của phần đầu tiên rồi quay lại nhé.' })])); mount(wrap); return; }
     var n = Math.min(12, pool.length);
-    wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: '🎲 Ôn nhanh ' + n + ' từ ngẫu nhiên' }),
+    wrap.appendChild(el('div', { class: 'panel' }, [el('h3', {}, [ico('dice'), ' Ôn nhanh ' + n + ' từ ngẫu nhiên']),
       el('p', { class: 'dim', text: 'Mỗi lần bấm là một bộ ' + n + ' từ khác nhau, lấy từ các phần đã mở. Hợp để ôn nhanh ~5 phút.' }),
       el('button', { class: 'btn primary', type: 'button', id: 'btn-rand', text: 'Bắt đầu ôn nhanh', onclick: function () {
         var id = base + '~r', ids = U.shuffle(pool.slice()).slice(0, n).map(function (w) { return w.id; });
@@ -740,7 +740,7 @@
     pool = pool.filter(function (id) { return D.byId[id]; });
     var nC = pool.filter(function (id) { return D.byId[id].type === 'core'; }).length, nT = pool.length - nC;
     if (!pool.length) {
-      mount(el('div', { class: 'panel msg' }, [el('h3', { text: 'Chưa có từ nào cần ôn 🎉' }), el('p', { text: 'Khi học xong thông hiểu hoặc làm sai từ nào, hệ thống sẽ hẹn ngày ôn lại.' }),
+      mount(el('div', { class: 'panel msg' }, [el('h3', { text: 'Chưa có từ nào cần ôn' }), el('p', { text: 'Khi học xong thông hiểu hoặc làm sai từ nào, hệ thống sẽ hẹn ngày ôn lại.' }),
         el('button', { class: 'btn primary', type: 'button', text: 'Về trang chủ', onclick: function () { go('#/'); } })]));
       return;
     }
@@ -889,7 +889,7 @@
     // kiểm tra dữ liệu
     var W = D.warnings, ne = W.filter(function (x) { return x.level === 'error'; }).length, nw = W.length - ne;
     var list = el('ul', { class: 'warn-list' });
-    W.forEach(function (x) { list.appendChild(el('li', { class: x.level }, [el('b', { text: (x.level === 'error' ? '⛔ ' : '⚠️ ') + x.id + ': ' }), x.msg])); });
+    W.forEach(function (x) { list.appendChild(el('li', { class: x.level }, [el('b', {}, [ico(x.level === 'error' ? 'xc' : 'qa'), ' ' + x.id + ': ']), x.msg])); });
     wrap.appendChild(el('div', { class: 'panel', id: 'sec-data' }, [el('h3', { text: 'Kiểm tra dữ liệu: ' + D.words.length + ' từ, ' + D.readings.length + ' bài — ' + ne + ' lỗi, ' + nw + ' cảnh báo' }),
       W.length ? list : el('p', { class: 'good-line', text: 'Dữ liệu ổn ✔' })]));
     // công cụ CSV
@@ -904,7 +904,7 @@
         out.innerHTML = '';
         out.appendChild(el('p', { html: 'Đọc được <b>' + ws.length + '</b> từ — ' + e + ' lỗi, ' + (vw.length - e) + ' cảnh báo.' }));
         var ul = el('ul', { class: 'warn-list' }); vw.slice(0, 40).forEach(function (x) { ul.appendChild(el('li', { class: x.level }, [el('b', { text: x.id + ': ' }), x.msg])); }); out.appendChild(ul);
-        out.appendChild(el('button', { class: 'btn primary', type: 'button', text: '⬇ Tải words.json', onclick: function () {
+        out.appendChild(el('button', { class: 'btn primary', type: 'button', text: 'Tải words.json', onclick: function () {
           var clean = ws.map(function (w) { var c = Object.assign({}, w); delete c.posKey; delete c._all; return c; });
           download('words.json', JSON.stringify({ words: clean }, null, 1), 'application/json');
         } }));
@@ -912,17 +912,17 @@
       rd.readAsText(f, 'utf-8');
     });
     wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Bảng từ' }),
-      el('p', { text: D.source === 'sheet' ? '✔ Đang đọc bảng từ trực tiếp từ trang "Bảng từ" trong Google Sheet (' + D.words.length + ' từ). Sửa trên Sheet, tải lại trang này là thấy.' : '📄 Đang dùng file words.json (' + D.words.length + ' từ).' }),
-      D.sourceNote ? el('p', { class: 'warn', text: '⚠️ ' + D.sourceNote }) : null,
-      el('p', { text: D.readingsSource === 'sheet' ? '✔ Bài đọc và đoạn vận dụng đang đọc từ trang "Bài đọc" / "Đoạn vận dụng" trong Google Sheet (' + D.readings.length + ' bài).' : '📄 Bài đọc đang dùng readings.json trên GitHub (chưa có bài nào ở trang "Bài đọc" của Sheet).' }),
-      D.readingsNote ? el('p', { class: 'warn', text: '⚠️ ' + D.readingsNote }) : null,
+      el('p', { text: D.source === 'sheet' ? '✔ Đang đọc bảng từ trực tiếp từ trang "Bảng từ" trong Google Sheet (' + D.words.length + ' từ). Sửa trên Sheet, tải lại trang này là thấy.' : 'Đang dùng file words.json (' + D.words.length + ' từ).' }),
+      D.sourceNote ? el('p', { class: 'warn', text: 'Lưu ý: ' + D.sourceNote }) : null,
+      el('p', { text: D.readingsSource === 'sheet' ? '✔ Bài đọc và đoạn vận dụng đang đọc từ trang "Bài đọc" / "Đoạn vận dụng" trong Google Sheet (' + D.readings.length + ' bài).' : 'Bài đọc đang dùng readings.json trên GitHub (chưa có bài nào ở trang "Bài đọc" của Sheet).' }),
+      D.readingsNote ? el('p', { class: 'warn', text: 'Lưu ý: ' + D.readingsNote }) : null,
       el('p', { class: 'dim', text: 'Công cụ dự phòng: chọn file CSV UTF-8 để kiểm tra lỗi và tải words.json, hoặc tải bảng từ hiện tại về để sửa trong Excel.' }),
-      el('div', { class: 'row' }, [file, el('button', { class: 'btn ghost small', type: 'button', text: '⬇ Tải bảng từ hiện tại (CSV)', onclick: function () { download('bang-tu.csv', wordsToCSV(D.words), 'text/csv'); } })]), out]));
+      el('div', { class: 'row' }, [file, el('button', { class: 'btn ghost small', type: 'button', text: 'Tải bảng từ hiện tại (CSV)', onclick: function () { download('bang-tu.csv', wordsToCSV(D.words), 'text/csv'); } })]), out]));
     // webhook
     var whOut = el('div', { class: 'dim', role: 'status' });
     wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Ghi Google Sheet' }),
-      el('p', { text: V.Logger.enabled() ? '✔ Đã cấu hình webhook. Kết quả ghi vào các trang: "Từ vựng", "Từ vựng - chi tiết" (và "Từ khó" sau khi chạy tổng hợp).' : '⚠️ Chưa dán địa chỉ Apps Script vào vocab-config.js (webhookUrl) — kết quả chưa được ghi lên Sheet.' }),
-      el('div', { class: 'row' }, [el('button', { class: 'btn ghost small', type: 'button', text: '🔌 Kiểm tra kết nối Google Sheet', onclick: function () { testWebhook(whOut); } })]),
+      el('p', { text: V.Logger.enabled() ? '✔ Đã cấu hình webhook. Kết quả ghi vào các trang: "Từ vựng", "Từ vựng - chi tiết" (và "Từ khó" sau khi chạy tổng hợp).' : 'Lưu ý: chưa dán địa chỉ Apps Script vào vocab-config.js (webhookUrl) — kết quả chưa được ghi lên Sheet.' }),
+      el('div', { class: 'row' }, [el('button', { class: 'btn ghost small', type: 'button', text: 'Kiểm tra kết nối Google Sheet', onclick: function () { testWebhook(whOut); } })]),
       whOut,
       el('p', { class: 'dim', text: 'Lưu tiến độ ôn cách quãng: ' + (CFG().syncProgress ? 'đồng bộ qua Google Sheet' : 'chỉ trên trình duyệt của học sinh') + ' · Âm thanh: ' + CFG().audio.mode })]));
     mount(wrap);
@@ -931,7 +931,7 @@
   // Gửi thử 1 dòng [TEST] lên Sheet rồi hỏi lại Apps Script xem đã nhận chưa (giúp tìm lỗi cài đặt)
   async function testWebhook(out) {
     var url = CFG().webhookUrl;
-    if (!url) { out.textContent = '⚠️ Chưa có webhookUrl trong vocab-config.js (file đang chạy trên web có thể là bản cũ — hãy kiểm tra lại file đã đẩy lên GitHub).'; return; }
+    if (!url) { out.textContent = 'Chưa có webhookUrl trong vocab-config.js (file đang chạy trên web có thể là bản cũ — hãy kiểm tra lại file đã đẩy lên GitHub).'; return; }
     out.textContent = 'Đang kiểm tra…';
     var sep = url.indexOf('?') < 0 ? '?' : '&', before = null;
     try {
@@ -973,8 +973,20 @@
     qa: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
     out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
     left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>',
+    sound: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+    mute: '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/>',
+    bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    thumb: '<path d="M7 11v9H4v-9z"/><path d="M7 11l4-8a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7"/>',
+    sprout: '<path d="M12 21v-8"/><path d="M12 13c0-4-3-6-7-6 0 4 3 6 7 6z"/><path d="M12 15c0-3 2-5 6-5 0 3-2 5-6 5z"/>',
+    okc: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+    xc: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 9h.01M9 15h.01M15 15h.01M12 12h.01"/>',
+    down: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>',
+    scale: '<path d="M12 3v18M7 21h10M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', loop: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'
   };
+  V.ico = ico;
   function ico(n) { return el('span', { class: 'ico', html: '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[n] + '</svg>' }); }
   function setKind(rd) { return /listening/i.test(rd.id) ? 'listening' : /^sw-/i.test(rd.id) ? 'sw' : 'reading'; }
   // trạng thái một bộ: khoa (chưa phần nào mở) | moi | dang | xong

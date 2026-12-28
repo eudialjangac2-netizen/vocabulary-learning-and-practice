@@ -196,13 +196,13 @@
     var old = document.getElementById('export-box'); if (old) old.remove();
     var st = pk.state, mode = 'ticked';
     var box = el('div', { id: 'export-box', class: 'panel' });
-    box.appendChild(el('h3', { text: '📄 Xuất file Word' }));
+    box.appendChild(el('h3', { text: 'Xuất file Word' }));
     var t = pk.curTest();
     var title = el('input', { type: 'text', id: 'ex-title', value: 'Kiểm tra từ vựng' + (t ? ' — ' + t.unit + (st.partId ? ' · ' + (D.readingsById[st.partId] || {}).title : '') : ''), style: 'width:100%' });
     var modes = [['ticked', 'Các từ đã tích'], ['assigned', 'Các từ đã giao cho lớp (đang chọn ở trên)'], ['scope', 'Cả Part / cả Test đang chọn']];
     var infoEl = el('p', { class: 'dim', id: 'ex-count' });
     function words() { return mode === 'ticked' ? pk.picked() : mode === 'assigned' ? pk.assignedWords() : pk.scopeWords(); }
-    function refreshInfo() { var n = words().length; infoEl.textContent = n + ' từ sẽ được dùng.' + (mode === 'assigned' && !st.cls ? ' (Chưa chọn lớp ở trên.)' : '') + (n < 5 ? ' ⚠️ Dạng Nối và Trắc nghiệm cần ít nhất 5 từ.' : ''); }
+    function refreshInfo() { var n = words().length; infoEl.textContent = n + ' từ sẽ được dùng.' + (mode === 'assigned' && !st.cls ? ' (Chưa chọn lớp ở trên.)' : '') + (n < 5 ? ' Dạng Nối và Trắc nghiệm cần ít nhất 5 từ.' : ''); }
     var radios = el('div', {}, modes.map(function (m) {
       return el('label', { class: 'fchk' }, [el('input', { type: 'radio', name: 'ex-mode', value: m[0], checked: m[0] === mode, onchange: function () { mode = m[0]; refreshInfo(); } }), ' ' + m[1]]);
     }));
@@ -216,7 +216,7 @@
     box.appendChild(el('p', { text: 'Các dạng câu hỏi (mỗi lần xuất, thứ tự câu và từ được xáo ngẫu nhiên):' }));
     rows.forEach(function (r) { box.appendChild(r); });
     box.appendChild(el('label', { class: 'fchk' }, [hint, ' Dịch nghĩa: gợi ý chữ cái đầu'])); box.appendChild(el('label', { class: 'fchk' }, [ans, ' Có trang đáp án ở cuối']));
-    box.appendChild(el('div', { class: 'row' }, [el('button', { class: 'btn primary', type: 'button', id: 'ex-go', text: '⬇ Tạo file Word', onclick: function () {
+    box.appendChild(el('div', { class: 'row' }, [el('button', { class: 'btn primary', type: 'button', id: 'ex-go', text: 'Tạo file Word', onclick: function () {
       var ws = words(); out.innerHTML = '';
       if (!ws.length) { out.appendChild(el('p', { class: 'warn', text: 'Chưa có từ nào. Hãy tích từ, hoặc chọn nguồn khác.' })); return; }
       var counts = {}; Object.keys(inputs).forEach(function (k) { counts[k] = Math.max(0, parseInt(inputs[k].value, 10) || 0); });
@@ -224,7 +224,7 @@
       var blob = new Blob([r.bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
       var a = el('a', { href: URL.createObjectURL(blob), download: 'kiem-tra-tu-vung.docx' }); document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 800);
       out.appendChild(el('p', { class: 'good-line', text: '✔ Đã tạo file: ' + r.summary.sections + ' phần, ' + r.summary.items + ' câu.' }));
-      r.warnings.forEach(function (w) { out.appendChild(el('p', { class: 'warn', text: '⚠️ ' + w })); });
+      r.warnings.forEach(function (w) { out.appendChild(el('p', { class: 'warn', text: 'Lưu ý: ' + w })); });
     } }), el('button', { class: 'btn ghost', type: 'button', text: 'Đóng', onclick: function () { box.remove(); } })]));
     box.appendChild(out);
     host.appendChild(box); refreshInfo(); box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });

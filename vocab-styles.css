@@ -421,3 +421,11 @@ body.focus #side { display: none; }
 .login-foot { margin-top: 14px; font-size: .85rem; color: var(--dim); }
 .linkish { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent-d); text-decoration: underline; cursor: pointer; min-height: 32px; }
 .login-ico { width: 44px; height: 44px; font-size: 1.25rem; border-radius: 12px; margin: 0 auto 10px; }
+
+/* Đợt 2 (2026-12-28): icon nét thay emoji trong màn làm bài, màn kết quả */
+.btn .ico, .seen .ico, .contrast-note .ico, h3 .ico, .dim .ico, .err .ico, li .ico { width: 1.15em; height: 1.15em; margin-right: .3em; vertical-align: -.2em; }
+.btn .ico svg, .seen .ico svg, .contrast-note .ico svg, h3 .ico svg, .dim .ico svg, li .ico svg { width: 100%; height: 100%; }
+.big-ico { width: 72px; height: 72px; margin: 0 auto 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent-d); }
+.big-ico.warn { background: #fdf0d9; color: #a15c00; }
+.big-ico .ico, .big-ico .ico svg { width: 40px; height: 40px; }
+li.error .ico { color: var(--bad); } li.warn .ico, li.warning .ico { color: #a15c00; }

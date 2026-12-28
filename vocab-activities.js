@@ -219,7 +219,7 @@
           el('div', { class: 'lab', text: 'Nghĩa tiếng Anh' }), el('div', { class: 'mean', text: w.en }),
           back === 'both' ? el('div', { class: 'lab vi-lab', text: 'Nghĩa tiếng Việt' }) : null, back === 'both' ? el('div', { class: 'mean vi', text: w.vi }) : null,
           ex ? el('div', { class: 'ex', html: '“' + bolden(ex, w) + '”' }) : null,
-          (w.contrastNote || (w.contrast && w.contrast.length)) ? el('div', { class: 'contrast-note' }, [el('b', { text: '⚖️ Dễ nhầm với: ' + (w.contrast || []).join(', ') }), w.contrastNote ? el('div', { text: w.contrastNote }) : null]) : null,
+          (w.contrastNote || (w.contrast && w.contrast.length)) ? el('div', { class: 'contrast-note' }, [el('b', {}, [V.ico('scale'), ' Dễ nhầm với: ' + (w.contrast || []).join(', ')]), w.contrastNote ? el('div', { text: w.contrastNote }) : null]) : null,
           el('div', { class: 'meta' }, [el('span', { class: 'pos', text: w.pos || '' }), chipOf(w)])]);
       }
       function canNext() { return seen[1] && gateOk; }
@@ -235,7 +235,7 @@
         st.innerHTML = '';
         [[0, 'Mặt từ'], [1, 'Mặt nghĩa']].forEach(function (f) { st.appendChild(el('span', { class: 'seen' + (seen[f[0]] ? ' on' : ''), text: (seen[f[0]] ? '✔ ' : '○ ') + f[1] })); });
         if (o.gate && !(S.peek(w.id) && S.peek(w.id).audioHeard && plays === 0) && V.Audio.available(w))
-          st.appendChild(el('span', { class: 'seen' + (plays >= need ? ' on' : ''), text: '🔊 Nghe ' + Math.min(plays, need) + '/' + need }));
+          st.appendChild(el('span', { class: 'seen' + (plays >= need ? ' on' : ''), }, [V.ico('sound'), ' Nghe ' + Math.min(plays, need) + '/' + need]));
         var ok = canNext();
         U.$$('.fc-actions .btn', ctx.stage).forEach(function (b) { b.disabled = !ok; });
       }
@@ -264,7 +264,7 @@
         var top = el('div', { class: 'fc-top' }, [
           el('span', { text: (o.label ? o.label + ' · ' : '') + 'Thẻ ' + (idx + 1) + '/' + ws.length }),
           el('label', { class: 'fc-ord' }, ['Mặt nghĩa: ', sel])]);
-        var audioBtn = el('button', { class: 'btn ghost sound', type: 'button', text: '🔊 Nghe', onclick: manualPlay });
+        var audioBtn = el('button', { class: 'btn ghost sound', type: 'button', onclick: manualPlay }, [V.ico('sound'), ' Nghe']);
         var known = el('button', { class: 'btn primary', type: 'button', disabled: true, text: '✔ Biết rồi', onclick: function () { next(false); } });
         var unsure = el('button', { class: 'btn warn', type: 'button', disabled: true, text: '? Chưa chắc', onclick: function () { next(true); } });
         ctx.stage.appendChild(el('div', { class: 'fc' }, [top, card,
@@ -351,10 +351,10 @@
     var prompt = el('div', { class: 'find-prompt', text: 'Tìm từ này trong số các từ đã tô màu:' });
     var wordEl = el('div', { class: 'find-word' }), metaEl = el('div', { class: 'find-meta' }), countEl = el('div', { class: 'find-count' });
     var fbEl = el('div', { class: 'find-fb', role: 'status' });
-    var soundBtn = el('button', { class: 'btn ghost small', type: 'button', text: '🔊 Nghe', onclick: function () { if (cur) V.Audio.play(cur.w); } });
-    var hintBtn = el('button', { class: 'btn ghost', type: 'button', text: '💡 Gợi ý (tính là sai)', onclick: function () {
+    var soundBtn = el('button', { class: 'btn ghost small', type: 'button', onclick: function () { if (cur) V.Audio.play(cur.w); } }, [V.ico('sound'), ' Nghe']);
+    var hintBtn = el('button', { class: 'btn ghost', type: 'button', onclick: function () {
       if (!cur) return; per[cur.w.id].wrong++; per[cur.w.id].ok = false; pulse(cur.w.id);
-    } });
+    } }, [V.ico('bulb'), ' Gợi ý (tính là sai)']);
     var legend = el('div', { class: 'legend' }, [
       el('span', { class: 'lg lg-core', text: '● Core: chữ xanh, đậm, gạch chân liền' }),
       el('span', { class: 'lg lg-topic', text: '◆ Topic: chữ cam, đậm, gạch chân lượn sóng' }),
@@ -427,7 +427,7 @@
     var passage = el('article', { class: 'passage listen-passage' }, [el('h3', { text: rd.title })]);
     var note = el('div', { class: 'find-note', text: silent ? 'Thiết bị không phát được giọng đọc: hãy đọc thầm và chọn từ hợp nghĩa với ngữ cảnh.' : 'Nghe kỹ. Khi audio dừng ở ô trống, bấm từ bạn vừa nghe trong danh sách.' });
     var fbEl = el('div', { class: 'find-fb', role: 'status' }), statEl = el('div', { class: 'find-count' });
-    var replayBtn = el('button', { class: 'btn ghost small', type: 'button', text: '🔊 Nghe lại', disabled: true, onclick: function () { if (replayTxt && !silent) V.Audio.speak(replayTxt); } });
+    var replayBtn = el('button', { class: 'btn ghost small', type: 'button', disabled: true, onclick: function () { if (replayTxt && !silent) V.Audio.speak(replayTxt); } }, [V.ico('sound'), ' Nghe lại']);
     var chips = el('div', { class: 'listen-list', role: 'group', 'aria-label': 'Danh sách từ' });
     var waiting = null;
     order.forEach(function (w) {
@@ -533,7 +533,7 @@
       var fb = el('div', { class: 'fb', role: 'status' });
       var check = el('button', { class: 'btn primary', type: 'button', text: 'Kiểm tra' });
       var next = el('button', { class: 'btn primary', type: 'button', text: 'Tiếp tục →', hidden: true });
-      var sound = el('button', { class: 'btn ghost sound big', type: 'button', text: '🔊 Nghe', onclick: function () { V.Audio.play(w, { rate: CFG().audio.dictationRate }); input.focus(); } });
+      var sound = el('button', { class: 'btn ghost sound big', type: 'button', onclick: function () { V.Audio.play(w, { rate: CFG().audio.dictationRate }); input.focus(); } }, [V.ico('sound'), ' Nghe']);
       var locked = false;
       function end(ok) { document.removeEventListener('keydown', onKey); resolve({ ok: ok }); }
       function submit() {
