@@ -107,7 +107,7 @@
     var classes = opts.classes || [];
     if (classes.length) {
       selCls = el('select', { id: 'pk-class' }, [el('option', { value: '', text: '— chọn lớp —' })].concat(classes.map(function (c) { return el('option', { value: c['class'], text: c['class'] + (c.name ? ' · ' + c.name : '') + ' (' + c.program + ')' }); })));
-    } else selCls = el('input', { id: 'pk-class', type: 'text', placeholder: 'Mã lớp (ví dụ 72PETRB)' });
+    } else selCls = el('input', { id: 'pk-class', type: 'text', placeholder: 'Mã lớp' });
     selTest.appendChild(el('option', { value: '', text: '— chọn Test —' }));
     tests.forEach(function (t) { selTest.appendChild(el('option', { value: t.key, text: t.unit + (t.book ? ' · ' + t.book : '') })); });
     [['', 'Core + Topic'], ['core', 'Chỉ core'], ['topic', 'Chỉ topic']].forEach(function (o) { selType.appendChild(el('option', { value: o[0], text: o[1] })); });

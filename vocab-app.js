@@ -386,12 +386,12 @@
     var head = [el('div', { class: 'login-ico', text: 'R' }), el('h1', { text: CFG().appName }), el('p', { class: 'dim', text: 'Học từ vựng theo từng bước' })];
     var form;
     if (mode === 'student') {
-      var cd = el('input', { type: 'text', id: 'login-student', placeholder: 'Ví dụ: C260123AB', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-describedby': 'login-hint' });
-      var cl = el('input', { type: 'text', id: 'login-class', placeholder: 'Ví dụ: 72PETRB', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+      var cd = el('input', { type: 'text', id: 'login-student', placeholder: 'Mã học sinh', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-describedby': 'login-hint' });
+      var cl = el('input', { type: 'text', id: 'login-class', placeholder: 'Mã lớp', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
       if (msg) cd.className = 'bad';
       form = el('form', { class: 'panel login', onsubmit: function (e) { e.preventDefault(); loginStudent(cd.value, cl.value, err, btn, cd, cl); } }, head.concat([
         el('label', {}, ['Mã học sinh', cd, el('span', { class: 'hint', id: 'login-hint', text: 'Mã gồm C260, 3 số và 2 chữ cái viết tắt tên.' })]),
-        el('label', {}, ['Mã lớp', cl, el('span', { class: 'hint', text: 'Mã lớp do giáo viên đưa, ví dụ 72PETRB.' })]), err, btn,
+        el('label', {}, ['Mã lớp', cl, el('span', { class: 'hint', text: 'Mã lớp do giáo viên đưa.' })]), err, btn,
         el('div', { class: 'login-foot' }, ['Quên mã? Hỏi giáo viên của em. · ', el('button', { class: 'linkish', type: 'button', id: 'to-teacher', text: 'Giáo viên đăng nhập', onclick: function () { viewLogin('', 'teacher'); } })])]));
       mount(form); cd.focus();
     } else {
