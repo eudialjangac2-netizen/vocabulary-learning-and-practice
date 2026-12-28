@@ -1,7 +1,8 @@
 /* ============================================================
-   vocab-export.js — Xuất bài kiểm tra từ vựng ra file Word (.docx) ngay trên trình duyệt.
+   vocab-export.js — Dựng ĐỀ KIỂM TRA từ vựng (model) và xuất ra file Word (.docx) ngay trên trình duyệt.
    Không dùng thư viện: tự ghi file zip (kiểu "store") + XML của Word.
    5 dạng: Dịch nghĩa · Sắp xếp chữ cái · Nối từ–nghĩa · Điền từ vào câu · Trắc nghiệm. Có trang đáp án cuối.
+   X.model(words,cfg) → đề (có thể sửa) · X.render(model) → file .docx · màn hình dùng chung model: vocab-testexport.js
    ============================================================ */
 (function (global) {
   'use strict';
@@ -65,7 +66,6 @@
     ];
     return X.zip(files);
   }
-
   /* ---------- tạo câu hỏi ---------- */
   function take(arr, n) { return U.shuffle(arr).slice(0, Math.max(0, n)); }
   function letters(i) { return String.fromCharCode(65 + i); }
@@ -91,142 +91,188 @@
     return { text: rs.slice(0, h.start) + '____________' + rs.slice(h.end), answer: rs.slice(h.start, h.end) };
   }
 
-  /**
-   * words: danh sách từ đã chọn. cfg: { title, counts:{trans,scr,match,gap,mcq}, hintFirst, answerKey, header }
-   * → { bytes, warnings, summary }
-   */
-  X.build = function (words, cfg) {
-    var warn = [], body = '', key = [], sec = 0, used = {};
-    var pool = words.slice(), c = cfg.counts || {};
-    function title(t) { return para(run(t, { b: true, sz: 26 }), { after: 80, keep: true }); }
-    function noWord(name) { warn.push('Bỏ qua phần "' + name + '": chưa có từ.'); }
-    body += P(cfg.title || 'Kiểm tra từ vựng', { b: true, sz: 32, center: true, after: 120 });
-    body += P('Họ và tên: ________________________   Lớp: ________   Ngày: ________   Điểm: _____', { after: 240 });
-    var total = 0;
+  /* ============================================================
+     ĐỀ KIỂM TRA = MODEL (sửa được) → xem trước và file Word đều vẽ từ cùng một model
+     model = { title, hintFirst, answerKey, sections:[{id,type,title,items:[...]}], warnings, free:[từ chưa dùng] }
+     Quy tắc CHỐNG LỘ ĐÁP ÁN: Dịch nghĩa, Sắp xếp, Nối dùng bộ từ RIÊNG (không trùng nhau, không trùng Điền từ / Trắc nghiệm).
+     Chỉ Điền từ và Trắc nghiệm được dùng chung từ (Điền từ ⊂ Trắc nghiệm khi có thể).
+     ============================================================ */
+  var SEC_TITLE = { trans: 'Viết từ tiếng Anh có nghĩa sau', scr: 'Sắp xếp các chữ cái thành từ đúng', match: 'Nối mỗi từ với nghĩa đúng (viết chữ cái vào chỗ trống)',
+    gap: 'Điền từ thích hợp vào chỗ trống (chia dạng đúng nếu cần)', mcq: 'Chọn đáp án đúng' };
+  X.TYPES = [['trans', 'Dịch nghĩa (Việt → Anh)'], ['scr', 'Sắp xếp chữ cái'], ['match', 'Nối từ – nghĩa'], ['gap', 'Điền từ vào câu'], ['mcq', 'Trắc nghiệm']];
+  function lc(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  function num(v) { return Math.max(0, parseInt(v, 10) || 0); }
 
-    // 1. Dịch nghĩa
-    if (c.trans > 0) {
-      var ws = take(pool, c.trans); if (!ws.length) noWord('Dịch nghĩa');
-      else {
-        sec++; body += title('Phần ' + sec + '. Viết từ tiếng Anh có nghĩa sau'); var ans = [];
-        ws.forEach(function (w, i) {
-          var hint = cfg.hintFirst ? '   (bắt đầu bằng "' + w.word.charAt(0) + '")' : '';
-          body += P((i + 1) + '. ' + viOf(w) + (w.pos ? '  (' + w.pos + ')' : '') + hint + '   ______________________', { indent: 200 }); ans.push((i + 1) + '. ' + w.word);
-        });
-        key.push(['Phần ' + sec, ans]); total += ws.length;
-      }
-    }
-    // 2. Sắp xếp chữ cái
-    if (c.scr > 0) {
-      var ws2 = take(pool, c.scr); if (!ws2.length) noWord('Sắp xếp chữ cái');
-      else {
-        sec++; body += title('Phần ' + sec + '. Sắp xếp các chữ cái thành từ đúng'); var ans2 = [];
-        ws2.forEach(function (w, i) {
-          body += P((i + 1) + '. ' + scramble(w.word).split('').join(' ').replace(/\s{4,}/g, '    /    ') + '  →  ______________________   (' + viOf(w) + ')', { indent: 200 }); ans2.push((i + 1) + '. ' + w.word);
-        });
-        key.push(['Phần ' + sec, ans2]); total += ws2.length;
-      }
-    }
-    // 3. Nối từ – nghĩa
-    if (c.match > 0) {
-      if (pool.length < 5) warn.push('Phần "Nối từ–nghĩa" cần ít nhất 5 từ — đã bỏ qua.');
-      else {
-        var wm = take(pool, Math.max(5, c.match)), groups = [], gi = 0;
-        while (gi < wm.length) { groups.push(wm.slice(gi, gi + 6)); gi += 6; }
-        if (groups.length > 1 && groups[groups.length - 1].length < 4) { var last = groups.pop(); groups[groups.length - 1] = groups[groups.length - 1].concat(last); }
-        sec++; body += title('Phần ' + sec + '. Nối mỗi từ với nghĩa đúng (viết chữ cái vào chỗ trống)'); var ans3 = [];
-        groups.forEach(function (g, k) {
-          var order = U.shuffle(g.map(function (w, i) { return i; }));
-          var rows = g.map(function (w, i) { return [(i + 1) + '. ' + w.word + '   ____', letters(i) + '. ' + viOf(g[order[i]])]; });
-          body += table(rows, [4400, 5200]) + P('', { after: 120 });
-          ans3.push((groups.length > 1 ? 'Nhóm ' + (k + 1) + ': ' : '') + g.map(function (w, i) { return (i + 1) + '–' + letters(order.indexOf(i)); }).join(', '));
-        });
-        key.push(['Phần ' + sec, ans3]); total += wm.length;
-      }
-    }
-    // 4. Điền từ
-    if (c.gap > 0) {
-      var cand = U.shuffle(pool), items = [];
-      for (var gi2 = 0; gi2 < cand.length && items.length < c.gap; gi2++) { var s = gapSentence(cand[gi2]); if (s) items.push({ w: cand[gi2], s: s }); }
-      if (items.length < c.gap) warn.push('Điền từ: chỉ tạo được ' + items.length + '/' + c.gap + ' câu (từ topic không có câu trong bài đọc, hoặc core thiếu câu ví dụ mới).');
-      if (!items.length) noWord('Điền từ');
-      else {
-        sec++; body += title('Phần ' + sec + '. Điền từ thích hợp vào chỗ trống (chia dạng đúng nếu cần)');
-        body += P('Từ cho sẵn:  ' + U.shuffle(items.map(function (x) { return x.w.word; })).join('  ·  '), { b: true, indent: 200 });
-        var ans4 = [];
-        items.forEach(function (x, i) { body += P((i + 1) + '. ' + x.s.text, { indent: 200 }); ans4.push((i + 1) + '. ' + x.s.answer); });
-        key.push(['Phần ' + sec, ans4]); total += items.length;
-      }
-    }
-    // 5. Trắc nghiệm
-    if (c.mcq > 0) {
-      if (pool.length < 5) warn.push('Phần "Trắc nghiệm" cần ít nhất 5 từ — đã bỏ qua.');
-      else {
-        var wq = take(pool, c.mcq), others = D.words.filter(function (w) { return viOf(w); });
-        sec++; body += title('Phần ' + sec + '. Chọn đáp án đúng'); var ans5 = [];
-        wq.forEach(function (w, i) {
-          var toVi = i % 2 === 0, opts, correct;
-          if (toVi) {
-            var seenVi = {}; seenVi[viOf(w)] = 1;
-            var wrong = take(pool.concat(others), 400).filter(function (o) { var v = viOf(o); if (o.id === w.id || seenVi[v]) return false; seenVi[v] = 1; return true; }).slice(0, 3);
-            opts = U.shuffle([viOf(w)].concat(wrong.map(viOf))); correct = opts.indexOf(viOf(w));
-            body += P((i + 1) + '. Nghĩa của từ "' + w.word + '" là:', { keep: true, after: 40, indent: 200 });
-          } else {
-            var dis = (w.distractors || []).slice(0, 3);
-            if (dis.length < 3) dis = dis.concat(take(pool.filter(function (o) { return o.id !== w.id && dis.indexOf(o.word) < 0; }).map(function (o) { return o.word; }), 3 - dis.length));
-            opts = U.shuffle([w.word].concat(dis)); correct = opts.indexOf(w.word);
-            body += P((i + 1) + '. Từ nào có nghĩa "' + viOf(w) + '"?', { keep: true, after: 40, indent: 200 });
-          }
-          body += para(opts.map(function (o, k) { return run(letters(k) + '. ' + o + (k < opts.length - 1 ? '        ' : '')); }), { indent: 500 });
-          ans5.push((i + 1) + '. ' + letters(correct));
-        });
-        key.push(['Phần ' + sec, ans5]); total += wq.length;
-      }
-    }
-    if (cfg.answerKey !== false && key.length) {
-      body += pageBreak() + P('ĐÁP ÁN — ' + (cfg.title || 'Kiểm tra từ vựng'), { b: true, sz: 28, center: true });
-      key.forEach(function (k) { body += P(k[0], { b: true, after: 40 }) + P(k[1].join('     '), { indent: 200 }); });
-    }
-    return { bytes: docx(body), warnings: warn, summary: { sections: sec, items: total } };
+  // số từ tối thiểu cần để đủ mọi câu theo cấu hình
+  X.needWords = function (c) {
+    c = c || {}; var m = num(c.match);
+    return num(c.trans) + num(c.scr) + (m > 0 ? Math.max(5, m) : 0) + Math.max(num(c.gap), num(c.mcq));
+  };
+  // gợi ý số câu theo số từ (n) — topic: chỉ cần nhận biết nên không có Dịch nghĩa / Điền từ
+  X.defaultCounts = function (n, topicOnly) {
+    var c = { trans: 0, scr: 0, match: 0, gap: 0, mcq: 0 };
+    if (n < 3) { c.scr = n; return c; }
+    var shared = Math.min(10, Math.max(3, Math.round(n * 0.3))), e = n - shared;
+    if (topicOnly) { shared = Math.min(10, Math.max(3, Math.round(n * 0.4))); e = n - shared; c.mcq = Math.min(shared, n);
+      if (e >= 5) { c.match = Math.min(12, Math.max(5, Math.round(e * 0.6))); c.scr = Math.min(8, e - c.match); } else c.scr = e; return c; }
+    c.mcq = shared; c.gap = Math.min(8, Math.max(0, Math.round(shared * 0.6)));
+    if (e >= 9) { c.match = Math.min(12, Math.max(5, Math.round(e * 0.4))); c.trans = Math.min(10, Math.round(e * 0.35)); c.scr = Math.max(0, Math.min(8, e - c.match - c.trans)); }
+    else { c.trans = Math.min(10, Math.ceil(e * 0.6)); c.scr = Math.max(0, e - c.trans); }
+    return c;
+  };
+  // chọn k từ từ danh sách, giữ tỉ lệ core/topic thật của danh sách (mỗi loại có thì ít nhất 1)
+  X.pickWords = function (words, k) {
+    if (k >= words.length) return words.slice();
+    var core = U.shuffle(words.filter(function (w) { return w.type === 'core'; })), top = U.shuffle(words.filter(function (w) { return w.type !== 'core'; }));
+    if (!core.length || !top.length) return U.shuffle(words).slice(0, k);
+    var kt = Math.round(k * top.length / words.length); kt = Math.max(1, Math.min(kt, top.length, k - 1)); var kc = Math.min(core.length, k - kt); kt = Math.min(top.length, k - kc);
+    return core.slice(0, kc).concat(top.slice(0, kt));
   };
 
-  /* ---------- hộp thoại trong trang giáo viên ---------- */
-  X.dialog = function (pk, auth) {
-    var host = document.getElementById('assign-panel'); if (!host) return;
-    var old = document.getElementById('export-box'); if (old) old.remove();
-    var st = pk.state, mode = 'ticked';
-    var box = el('div', { id: 'export-box', class: 'panel' });
-    box.appendChild(el('h3', { text: 'Xuất file Word' }));
-    var t = pk.curTest();
-    var title = el('input', { type: 'text', id: 'ex-title', value: 'Kiểm tra từ vựng' + (t ? ' — ' + t.unit + (st.partId ? ' · ' + (D.readingsById[st.partId] || {}).title : '') : ''), style: 'width:100%' });
-    var modes = [['ticked', 'Các từ đã tích'], ['assigned', 'Các từ đã giao cho lớp (đang chọn ở trên)'], ['scope', 'Cả Part / cả Test đang chọn']];
-    var infoEl = el('p', { class: 'dim', id: 'ex-count' });
-    function words() { return mode === 'ticked' ? pk.picked() : mode === 'assigned' ? pk.assignedWords() : pk.scopeWords(); }
-    function refreshInfo() { var n = words().length; infoEl.textContent = n + ' từ sẽ được dùng.' + (mode === 'assigned' && !st.cls ? ' (Chưa chọn lớp ở trên.)' : '') + (n < 5 ? ' Dạng Nối và Trắc nghiệm cần ít nhất 5 từ.' : ''); }
-    var radios = el('div', {}, modes.map(function (m) {
-      return el('label', { class: 'fchk' }, [el('input', { type: 'radio', name: 'ex-mode', value: m[0], checked: m[0] === mode, onchange: function () { mode = m[0]; refreshInfo(); } }), ' ' + m[1]]);
-    }));
-    var defs = [['trans', 'Dịch nghĩa (Việt → Anh)', 10], ['scr', 'Sắp xếp chữ cái', 5], ['match', 'Nối từ – nghĩa', 6], ['gap', 'Điền từ vào câu', 8], ['mcq', 'Trắc nghiệm', 10]];
-    var inputs = {};
-    var rows = defs.map(function (d) { inputs[d[0]] = el('input', { type: 'number', min: 0, max: 60, value: d[2], id: 'ex-n-' + d[0], style: 'width:4.5em' }); return el('label', { class: 'fchk' }, [inputs[d[0]], ' ' + d[1] + ' (số câu; 0 = không có)']); });
-    var hint = el('input', { type: 'checkbox', id: 'ex-hint' }), ans = el('input', { type: 'checkbox', checked: true, id: 'ex-ans' });
-    var out = el('div', { role: 'status', id: 'ex-out' });
-    box.appendChild(el('label', {}, ['Tiêu đề bài ', title]));
-    box.appendChild(el('p', { text: 'Lấy từ nào?' })); box.appendChild(radios); box.appendChild(infoEl);
-    box.appendChild(el('p', { text: 'Các dạng câu hỏi (mỗi lần xuất, thứ tự câu và từ được xáo ngẫu nhiên):' }));
-    rows.forEach(function (r) { box.appendChild(r); });
-    box.appendChild(el('label', { class: 'fchk' }, [hint, ' Dịch nghĩa: gợi ý chữ cái đầu'])); box.appendChild(el('label', { class: 'fchk' }, [ans, ' Có trang đáp án ở cuối']));
-    box.appendChild(el('div', { class: 'row' }, [el('button', { class: 'btn primary', type: 'button', id: 'ex-go', text: 'Tạo file Word', onclick: function () {
-      var ws = words(); out.innerHTML = '';
-      if (!ws.length) { out.appendChild(el('p', { class: 'warn', text: 'Chưa có từ nào. Hãy tích từ, hoặc chọn nguồn khác.' })); return; }
-      var counts = {}; Object.keys(inputs).forEach(function (k) { counts[k] = Math.max(0, parseInt(inputs[k].value, 10) || 0); });
-      var r = X.build(ws, { title: title.value, counts: counts, hintFirst: hint.checked, answerKey: ans.checked });
-      var blob = new Blob([r.bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-      var a = el('a', { href: URL.createObjectURL(blob), download: 'kiem-tra-tu-vung.docx' }); document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 800);
-      out.appendChild(el('p', { class: 'good-line', text: '✔ Đã tạo file: ' + r.summary.sections + ' phần, ' + r.summary.items + ' câu.' }));
-      r.warnings.forEach(function (w) { out.appendChild(el('p', { class: 'warn', text: 'Lưu ý: ' + w })); });
-    } }), el('button', { class: 'btn ghost', type: 'button', text: 'Đóng', onclick: function () { box.remove(); } })]));
-    box.appendChild(out);
-    host.appendChild(box); refreshInfo(); box.scrollIntoView && box.scrollIntoView({ block: 'nearest' });
+  X.model = function (words, cfg) {
+    cfg = cfg || {}; var c = cfg.counts || {}, warn = [], uid = 0;
+    var nT = num(c.trans), nS = num(c.scr), nM = num(c.match), nG = num(c.gap), nQ = num(c.mcq);
+    var sel = words.length > X.needWords(c) ? X.pickWords(words, X.needWords(c)) : words.slice();
+    var m = { title: cfg.title || 'Kiểm tra từ vựng', hintFirst: !!cfg.hintFirst, answerKey: cfg.answerKey !== false, sections: [], warnings: warn, free: [] };
+    var ctx = m._ctx = { gap: {}, byId: {}, sel: sel, locked: {}, vipool: [], wpool: [] };
+    words.forEach(function (w) { ctx.byId[w.id] = w; });
+    function nid() { return 'i' + (++uid); }
+    function gapFor(w) { if (!(w.id in ctx.gap)) ctx.gap[w.id] = gapSentence(w); return ctx.gap[w.id]; }
+    ctx.gapFor = gapFor; ctx.nid = nid;
+
+    var order = U.shuffle(sel);
+    if (nG > 0) order = order.filter(function (w) { return !gapFor(w); }).concat(order.filter(function (w) { return gapFor(w); }));   // từ KHÔNG có câu điền đi vào các dạng riêng trước
+    function take(n) { return order.splice(0, Math.max(0, n)); }
+    var T = nT > 0 ? take(nT) : [], S = nS > 0 ? take(nS) : [], M = [];
+    if (T.length < nT) warn.push('Dịch nghĩa: chỉ đủ từ cho ' + T.length + '/' + nT + ' câu.');
+    if (S.length < nS) warn.push('Sắp xếp chữ cái: chỉ đủ từ cho ' + S.length + '/' + nS + ' câu.');
+    if (nM > 0) { if (order.length < 5) warn.push('Phần "Nối từ–nghĩa" cần ít nhất 5 từ riêng — đã bỏ qua.'); else M = take(Math.max(5, nM)); }
+    var G = [], Q = [];
+    if (nG > 0) {
+      G = order.filter(function (w) { return gapFor(w); }).slice(0, nG);
+      if (G.length < nG) warn.push('Điền từ: chỉ tạo được ' + G.length + '/' + nG + ' câu (từ topic không có câu trong bài đọc, hoặc core thiếu câu ví dụ mới, hoặc hết từ).');
+    }
+    if (nQ > 0) {
+      Q = G.slice(0, nQ); Q = Q.concat(order.filter(function (w) { return G.indexOf(w) < 0; }).slice(0, nQ - Q.length));   // đáp án nhiễu lấy từ cả kho từ nên không cần đủ 5 từ
+      if (Q.length < nQ) warn.push(Q.length ? 'Trắc nghiệm: chỉ đủ từ cho ' + Q.length + '/' + nQ + ' câu.' : 'Phần "Trắc nghiệm": không còn từ — đã bỏ qua.');
+    }
+    T.concat(S, M).forEach(function (w) { ctx.locked[lc(w.word)] = 1; });
+    ctx.vipool = sel.concat(D.words).filter(function (w) { return viOf(w); });
+    ctx.wpool = sel.concat(D.words);
+
+    // ---- sinh từng loại câu ----
+    function mkTrans(w) { return { id: nid(), wid: w.id, q: viOf(w) + (w.pos ? '  (' + w.pos + ')' : ''), ans: w.word }; }
+    function mkScr(w) { return { id: nid(), wid: w.id, q: scramble(w.word).split('').join(' ').replace(/\s{4,}/g, '    /    '), hint: viOf(w), ans: w.word }; }
+    function mkGap(w) { var s = gapFor(w); return { id: nid(), wid: w.id, q: s.text, base: w.word, ans: s.answer }; }
+    function mkMcq(w, mode) {
+      var opts, correct, q;
+      if (mode === 'vi') {
+        var seen = {}; seen[viOf(w)] = 1;
+        var wrong = U.shuffle(ctx.vipool).filter(function (o) { var v = viOf(o); if (o.id === w.id || seen[v]) return false; seen[v] = 1; return true; }).slice(0, 3);
+        opts = U.shuffle([viOf(w)].concat(wrong.map(viOf))); correct = opts.indexOf(viOf(w)); q = 'Nghĩa của từ "' + w.word + '" là:';
+      } else {   // đáp án sai không dùng từ của Dịch nghĩa / Sắp xếp / Nối (tránh lộ chính tả)
+        var seenW = {}; seenW[lc(w.word)] = 1;
+        var dis = (w.distractors || []).filter(function (d) { var k = lc(d); if (!k || seenW[k] || ctx.locked[k]) return false; seenW[k] = 1; return true; }).slice(0, 3);
+        if (dis.length < 3) dis = dis.concat(U.shuffle(ctx.wpool).filter(function (o) { var k = lc(o.word); if (!k || seenW[k] || ctx.locked[k]) return false; seenW[k] = 1; return true; }).slice(0, 3 - dis.length).map(function (o) { return o.word; }));
+        opts = U.shuffle([w.word].concat(dis)); correct = opts.indexOf(w.word); q = 'Từ nào có nghĩa "' + viOf(w) + '"?';
+      }
+      return { id: nid(), wid: w.id, mode: mode, q: q, opts: opts, ans: letters(correct) };
+    }
+    ctx.make = { trans: mkTrans, scr: mkScr, gap: mkGap, mcq: mkMcq };
+    function sec(type, items, extra) { var s = Object.assign({ id: 's' + type, type: type, title: SEC_TITLE[type], items: items }, extra || {}); m.sections.push(s); return s; }
+
+    if (T.length) sec('trans', T.map(mkTrans));
+    if (S.length) sec('scr', S.map(mkScr));
+    if (M.length) {
+      var groups = [], gi = 0;
+      while (gi < M.length) { groups.push(M.slice(gi, gi + 6)); gi += 6; }
+      if (groups.length > 1 && groups[groups.length - 1].length < 4) { var last = groups.pop(); groups[groups.length - 1] = groups[groups.length - 1].concat(last); }
+      sec('match', groups.map(function (g, k) {
+        var ord = U.shuffle(g.map(function (w, i) { return i; }));
+        return { id: nid(), wids: g.map(function (w) { return w.id; }), left: g.map(function (w) { return w.word; }), right: g.map(function (w, i) { return viOf(g[ord[i]]); }),
+          ans: (groups.length > 1 ? 'Nhóm ' + (k + 1) + ': ' : '') + g.map(function (w, i) { return (i + 1) + '–' + letters(ord.indexOf(i)); }).join(', ') };
+      }));
+    }
+    if (G.length) { var gs = sec('gap', G.map(mkGap)); gs.boxOrder = U.shuffle(gs.items.map(function (x) { return x.id; })); }
+    if (Q.length) sec('mcq', Q.map(function (w, i) { return mkMcq(w, i % 2 === 0 ? 'vi' : 'word'); }));
+    m.sections.forEach(function (s) { s.id = 's' + s.type; });
+    // từ chưa dùng ở đâu cả → dành cho "đổi từ khác"
+    var usedIds = X.usedIds(m);
+    m.free = U.shuffle(words.filter(function (w) { return !usedIds[w.id]; }));
+    return m;
+  };
+  X.usedIds = function (m) {
+    var u = {}; m.sections.forEach(function (s) { s.items.forEach(function (it) { if (it.wid) u[it.wid] = 1; (it.wids || []).forEach(function (i) { u[i] = 1; }); }); }); return u;
+  };
+  X.countItems = function (m) { var n = 0; m.sections.forEach(function (s) { s.items.forEach(function (it) { n += it.left ? it.left.length : 1; }); }); return n; };
+  X.hasEdits = function (m) { return m.sections.some(function (s) { return s.edited || s.items.some(function (it) { return it.edited; }); }) || !!m.titleEdited; };
+  function findSec(m, sid) { return m.sections.filter(function (s) { return s.id === sid; })[0]; }
+  // thay một câu bằng từ chưa dùng. Trả về false nếu không còn từ phù hợp.
+  X.replaceItem = function (m, sid, iid) {
+    var s = findSec(m, sid); if (!s || s.type === 'match') return false;
+    var k = -1, ix = -1; s.items.forEach(function (it, i) { if (it.id === iid) ix = i; }); if (ix < 0) return false;
+    for (var i = 0; i < m.free.length; i++) { if (s.type !== 'gap' || m._ctx.gapFor(m.free[i])) { k = i; break; } }
+    if (k < 0) return false;
+    var w = m.free.splice(k, 1)[0], old = s.items[ix], n;
+    n = s.type === 'mcq' ? m._ctx.make.mcq(w, old.mode) : m._ctx.make[s.type](w);
+    s.items[ix] = n;
+    if (s.boxOrder) s.boxOrder = s.boxOrder.map(function (x) { return x === iid ? n.id : x; });
+    var ow = m._ctx.byId[old.wid]; if (ow && !X.usedIds(m)[ow.id]) m.free.push(ow);
+    return true;
+  };
+  X.deleteItem = function (m, sid, iid) {
+    var s = findSec(m, sid); if (!s) return;
+    var old = s.items.filter(function (it) { return it.id === iid; })[0];
+    s.items = s.items.filter(function (it) { return it.id !== iid; });
+    if (s.boxOrder) s.boxOrder = s.boxOrder.filter(function (x) { return x !== iid; });
+    if (!s.items.length) m.sections = m.sections.filter(function (x) { return x !== s; });
+    var ids = old ? (old.wids || [old.wid]) : []; var u = X.usedIds(m);
+    ids.forEach(function (id) { var w = m._ctx.byId[id]; if (w && !u[id]) m.free.push(w); });
+  };
+  X.deleteSection = function (m, sid) {
+    var s = findSec(m, sid); if (!s) return; s.items.slice().forEach(function (it) { X.deleteItem(m, sid, it.id); });
+  };
+  X.boxWords = function (s) {   // ô "Từ cho sẵn" của phần Điền từ
+    return (s.boxOrder || []).map(function (id) { var it = s.items.filter(function (x) { return x.id === id; })[0]; return it ? it.base : null; }).filter(Boolean);
+  };
+  X.matchRows = function (g) { return g.left.map(function (l, i) { return [(i + 1) + '. ' + l + '   ____', letters(i) + '. ' + g.right[i]]; }); };
+
+  /* ---------- model → file Word ---------- */
+  X.render = function (m) {
+    var body = '', n = 0, key = [];
+    function title(t) { return para(run(t, { b: true, sz: 26 }), { after: 80, keep: true }); }
+    body += P(m.title || 'Kiểm tra từ vựng', { b: true, sz: 32, center: true, after: 120 });
+    body += P('Họ và tên: ________________________   Lớp: ________   Ngày: ________   Điểm: _____', { after: 240 });
+    m.sections.forEach(function (s) {
+      n++; body += title('Phần ' + n + '. ' + s.title); var ans = [];
+      if (s.type === 'trans') s.items.forEach(function (it, i) {
+        var hint = m.hintFirst ? '   (bắt đầu bằng "' + String(it.ans).charAt(0) + '")' : '';
+        body += P((i + 1) + '. ' + it.q + hint + '   ______________________', { indent: 200 }); ans.push((i + 1) + '. ' + it.ans);
+      });
+      else if (s.type === 'scr') s.items.forEach(function (it, i) { body += P((i + 1) + '. ' + it.q + '  →  ______________________   (' + it.hint + ')', { indent: 200 }); ans.push((i + 1) + '. ' + it.ans); });
+      else if (s.type === 'match') s.items.forEach(function (g) { body += table(X.matchRows(g), [4400, 5200]) + P('', { after: 120 }); ans.push(g.ans); });
+      else if (s.type === 'gap') {
+        body += P('Từ cho sẵn:  ' + X.boxWords(s).join('  ·  '), { b: true, indent: 200 });
+        s.items.forEach(function (it, i) { body += P((i + 1) + '. ' + it.q, { indent: 200 }); ans.push((i + 1) + '. ' + it.ans); });
+      } else if (s.type === 'mcq') s.items.forEach(function (it, i) {
+        body += P((i + 1) + '. ' + it.q, { keep: true, after: 40, indent: 200 });
+        body += para(it.opts.map(function (o, k) { return run(letters(k) + '. ' + o + (k < it.opts.length - 1 ? '        ' : '')); }), { indent: 500 }); ans.push((i + 1) + '. ' + it.ans);
+      });
+      key.push(['Phần ' + n, ans]);
+    });
+    if (m.answerKey !== false && key.length) {
+      body += pageBreak() + P('ĐÁP ÁN — ' + (m.title || 'Kiểm tra từ vựng'), { b: true, sz: 28, center: true });
+      key.forEach(function (k) { body += P(k[0], { b: true, after: 40 }) + P(k[1].join('     '), { indent: 200 }); });
+    }
+    return docx(body);
+  };
+  X.download = function (m, name) {
+    var blob = new Blob([X.render(m)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    var a = el('a', { href: URL.createObjectURL(blob), download: name || 'kiem-tra-tu-vung.docx' }); document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 800);
+  };
+  // giữ cách gọi cũ: words + cfg → { bytes, warnings, summary }
+  X.build = function (words, cfg) {
+    var m = X.model(words, cfg);
+    return { bytes: X.render(m), warnings: m.warnings, summary: { sections: m.sections.length, items: X.countItems(m) }, model: m };
   };
 })(window);

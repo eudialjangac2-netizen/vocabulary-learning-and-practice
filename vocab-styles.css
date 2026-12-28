@@ -514,3 +514,58 @@ details.wl-box > summary { color: var(--accent-d); }
 .tp-w { background: var(--accent-soft); color: var(--accent-d); border-radius: 99px; padding: 4px 12px; font-weight: 600; }
 .tp-w small { color: var(--dim); font-weight: 500; }
 .tp-note { margin-top: 10px; }
+
+/* ============ Xuất đề kiểm tra (giáo viên) + nhóm "Dùng thử" thu gọn ============ */
+.side-grp-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; margin-top: 10px; padding: 0 12px; border: 0; border-radius: 12px; background: #f7edf1; color: var(--dim); font: inherit; font-size: .78rem; font-weight: 700; letter-spacing: .04em; cursor: pointer; text-align: left; }
+.side-grp-h:hover { background: #f3e4ea; } .side-grp-h:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.side-grp-h .ico svg { width: 16px; height: 16px; }
+body.side-collapsed #side .side-grp-h { justify-content: center; padding: 0; }
+.tex { max-width: 1320px; }
+.tex-grid { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 22px; align-items: start; margin-top: 12px; }
+.tex-left { display: flex; flex-direction: column; gap: 16px; }
+.tex-card { background: #fff; border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.tex-card h2, .tex-rh h2 { margin: 0; font-size: 1.1rem; color: var(--accent-d); }
+.tex-seg { display: flex; background: #f7edf1; border-radius: 12px; padding: 3px; gap: 2px; }
+.tex-sg { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 8px 6px; font: inherit; font-size: .9rem; font-weight: 600; color: var(--dim); cursor: pointer; min-height: 40px; }
+.tex-sg.on { background: #fff; color: var(--accent-d); font-weight: 700; box-shadow: 0 1px 3px rgba(90,30,55,.14); }
+.tex-fld { display: flex; flex-direction: column; gap: 6px; font-size: .88rem; color: var(--dim); }
+.tex-fld select { height: 44px; border: 0; border-radius: 10px; padding: 0 12px; background: #fbeff4; font-size: 1rem; color: var(--ink); max-width: 100%; }
+.tex-fl-h { display: flex; justify-content: space-between; align-items: center; }
+.linkbtn { border: 0; background: none; color: var(--accent-d); font: inherit; font-weight: 600; cursor: pointer; padding: 4px 0; }
+.tex-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tex-chip { min-height: 42px; padding: 0 14px; border: 0; border-radius: 12px; background: #f7edf1; color: var(--dim); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.tex-chip.on { background: var(--accent-soft); color: var(--accent-d); font-weight: 700; }
+.tex-ratio { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .88rem; }
+.tex-ratio .chip { margin: 0; padding: 3px 10px; } .tex-ratio .chip.core { background: var(--core-soft); color: var(--core); } .tex-ratio .chip.topic { background: var(--topic-soft); color: var(--topic); }
+.tex-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .95rem; }
+.tex-row input[type=number] { width: 64px; height: 38px; border: 0; border-radius: 10px; background: #fbeff4; text-align: center; font-size: 1rem; font-weight: 700; color: var(--ink); }
+.tex-m-h { display: flex; justify-content: space-between; font-size: .92rem; } .tex-m-h .good { color: var(--good); font-weight: 700; } .tex-m-h .bad { color: var(--bad); font-weight: 700; }
+.tex-bar { height: 8px; border-radius: 99px; background: #f3e4ea; overflow: hidden; margin: 6px 0; } .tex-bar i { display: block; height: 100%; background: var(--accent); }
+.tex-meter p { margin: 4px 0 0; font-size: .82rem; line-height: 1.45; }
+.tex-act { display: flex; gap: 10px; } .tex-act .btn.primary { flex: 1; }
+.tex-right { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.tex-rh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tex-badge { background: #fff0df; color: #8a4300; border-radius: 99px; padding: 3px 10px; font-weight: 700; font-size: .82rem; }
+.tex-sheet { background: #fff; border-radius: 6px; box-shadow: 0 4px 18px rgba(90,30,55,.13); padding: 36px 44px 28px; font-family: 'Times New Roman', Times, serif; font-size: 1.02rem; line-height: 1.55; color: #111; }
+.tex-keysheet { margin-top: 6px; border-top: 2px dashed #e9c9d6; }
+.tex-title { text-align: center; font-weight: 700; font-size: 1.3rem; margin-bottom: 4px; } .tex-title.sm { font-size: 1.15rem; margin: 0 0 8px; }
+.tex-line { margin: 2px 0 14px; }
+.tex-sh { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 16px 0 4px; font-weight: 700; font-size: 1.1rem; }
+.tex-box { font-weight: 700; padding: 3px 10px; }
+.tex-q { display: block; padding: 3px 10px; border-radius: 6px; position: relative; }
+.tex-q:hover, .tex-q:focus-within { background: #fff7fa; outline: 2px dashed var(--accent); }
+.tex-q.edited { background: #fff9ef; }
+.tex-tag { display: none; margin-left: 8px; font-family: Inter, system-ui, sans-serif; font-size: .7rem; font-weight: 700; background: #fff0df; color: #8a4300; border-radius: 99px; padding: 1px 8px; }
+.tex-q.edited .tex-tag { display: inline-block; }
+.tex-ia { position: absolute; right: 6px; top: 3px; display: none; gap: 6px; background: rgba(255,255,255,.92); padding: 0 0 0 6px; border-radius: 8px; } .tex-q:hover .tex-ia, .tex-q:focus-within .tex-ia { display: inline-flex; }
+.tex-ib { border: 0; background: #f7edf1; color: var(--accent-d); border-radius: 8px; padding: 4px 10px; font: inherit; font-family: Inter, system-ui, sans-serif; font-size: .75rem; font-weight: 700; cursor: pointer; }
+.tex-ib:disabled { opacity: .45; cursor: not-allowed; }
+.tex-sh .tex-ib { margin-left: auto; }
+.ed { outline: none; border-radius: 3px; padding: 0 1px; min-width: 1ch; } .ed:hover { background: #fde7ef; } .ed:focus { background: #fde7ef; box-shadow: 0 0 0 2px var(--accent); }
+.ed.b { font-weight: 700; }
+.tex-ol { padding-left: 20px; } .tex-opts { display: flex; flex-wrap: wrap; gap: 6px 26px; } .tex-opt { white-space: nowrap; }
+.tex-mt { border-collapse: collapse; width: 100%; max-width: 640px; } .tex-mt td { border: 1px solid #888; padding: 2px 8px; width: 50%; }
+.tex-kl { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 2px 10px; } .tex-kl b { flex-basis: 100%; }
+.tex-kc.edited { background: #fff4e2; outline: 2px solid #e8a35c; border-radius: 4px; padding: 0 4px; }
+.tex-remind { margin: 4px 10px 8px; font-family: Inter, system-ui, sans-serif; font-size: .82rem; color: #8a4300; background: #fff4e2; border-radius: 8px; padding: 6px 10px; }
+@media (max-width: 1000px) { .tex-grid { grid-template-columns: 1fr; } .tex-sheet { padding: 22px 16px; } }

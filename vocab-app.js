@@ -536,7 +536,7 @@
     }
     // khối "Hôm nay": ôn cách quãng + các phần/buổi đang mở
     var act = S.activeRevIds().length, due = S.dueIds().length, items = todayItems(), fil = filterActive(), rows = [];
-    if (act) {
+    if (act && !u.teacher) {   // giáo viên: không nhắc ôn (tiến độ chỉ sinh ra từ lần dùng thử)
       var nd = S.nextDue(), dc = S.dueIds().filter(function (id) { return D.byId[id] && D.byId[id].type === 'core'; }).length;
       rows.push(el('div', { class: 'today-row review-card ' + (due ? 'due' : '') }, [ico('review'),
         el('div', { class: 'today-main' }, [el('div', { class: 'today-t', text: 'Ôn cách quãng' }),
@@ -884,27 +884,32 @@
     var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: mime })), download: name });
     document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500);
   }
-  function viewTeacher() {
+  var TSEC = { assign: ['Giao từ · ngày mở', 'Chọn từ, giao cho lớp và đặt ngày mở từng phần.'], data: ['Kiểm tra dữ liệu', 'Soát lỗi bảng từ, công cụ CSV dự phòng và kết nối với Google Sheet.'],
+    'try': ['Tuỳ chọn dùng thử', 'Dành cho giáo viên khi thử bài như học sinh. Không ảnh hưởng tiến độ học sinh.'] };
+  function viewTeacher(sec) {
     if (!App.user.teacher) { go('#/'); return; }
+    sec = sec === 'qa' ? 'try' : (TSEC[sec] ? sec : 'assign');
     stopCurrent(); theme('core');
     var wrap = el('div', { class: 'teacher' });
-    wrap.appendChild(el('div', { class: 'run-head' }, [el('h1', { text: 'Công cụ giáo viên' })]));
+    wrap.appendChild(el('div', { class: 'run-head' }, [el('h1', { text: TSEC[sec][0] })]));
+    wrap.appendChild(el('p', { class: 'dim', text: TSEC[sec][1] }));
     // chế độ thử
     var cb1 = el('input', { type: 'checkbox', checked: App.opts.unlockAll, onchange: function () { App.opts.unlockAll = this.checked; } });
     var cb2 = el('input', { type: 'checkbox', checked: V.state.showAnswers, onchange: function () { V.state.showAnswers = this.checked; } });
-    wrap.appendChild(el('div', { class: 'panel', id: 'sec-qa' }, [el('h3', { text: 'Chế độ kiểm tra (QA)' }),
+    if (sec === 'try') wrap.appendChild(el('div', { class: 'panel', id: 'sec-try' }, [el('h3', { text: 'Khi làm bài thử' }),
       el('label', { class: 'fchk' }, [cb1, ' Mở khoá mọi cấp (bỏ khoá tuần tự)']), el('label', { class: 'fchk' }, [cb2, ' Hiện đáp án đúng (gợi ý màu / chữ mờ)']),
-      el('p', { class: 'dim', text: 'Kết quả làm bằng tài khoản giáo viên được ghi vào Sheet với tiền tố [TEST] và không ảnh hưởng tiến độ học sinh.' }),
-      el('button', { class: 'btn warn small', type: 'button', text: 'Xoá tiến độ thử của tài khoản giáo viên', onclick: function () { if (confirm('Xoá toàn bộ tiến độ thử?')) { S.reset(); alert('Đã xoá.'); } } })]));
+      el('p', { class: 'dim', text: 'Kết quả làm bằng tài khoản giáo viên được ghi vào Sheet với tiền tố [TEST] và không ảnh hưởng tiến độ học sinh.' })]));
+    if (sec === 'try') wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Dọn dẹp' }), el('p', { text: 'Xoá toàn bộ tiến độ thử và lịch ôn cách quãng của tài khoản giáo viên trên trình duyệt này.' }),
+      el('button', { class: 'btn warn small', type: 'button', id: 'btn-reset-try', text: 'Xoá tiến độ thử', onclick: function () { if (confirm('Xoá toàn bộ tiến độ thử?')) { S.reset(); alert('Đã xoá.'); } } })]));
     // chọn từ / giao từ / xuất Word
-    var asg = V.Assign.panel({ programs: userPrograms(), auth: App.user.auth, classes: (App.user.classes || []).filter(function (c) { return userPrograms().indexOf(c.program) >= 0; }),
-      exportFn: V.Export ? function (pk) { V.Export.dialog(pk, App.user.auth); } : null });
-    wrap.appendChild(el('div', { id: 'sec-assign' }, [asg]));
+    var asg = sec !== 'assign' ? null : V.Assign.panel({ programs: userPrograms(), auth: App.user.auth, classes: (App.user.classes || []).filter(function (c) { return userPrograms().indexOf(c.program) >= 0; }),
+      exportFn: V.TestExport ? function () { go('#/teacher?sec=export'); } : null });
+    if (sec === 'assign') wrap.appendChild(el('div', { id: 'sec-assign' }, [asg]));
     // kiểm tra dữ liệu
     var W = D.warnings, ne = W.filter(function (x) { return x.level === 'error'; }).length, nw = W.length - ne;
     var list = el('ul', { class: 'warn-list' });
     W.forEach(function (x) { list.appendChild(el('li', { class: x.level }, [el('b', {}, [ico(x.level === 'error' ? 'xc' : 'qa'), ' ' + x.id + ': ']), x.msg])); });
-    wrap.appendChild(el('div', { class: 'panel', id: 'sec-data' }, [el('h3', { text: 'Kiểm tra dữ liệu: ' + D.words.length + ' từ, ' + D.readings.length + ' bài — ' + ne + ' lỗi, ' + nw + ' cảnh báo' }),
+    if (sec === 'data') wrap.appendChild(el('div', { class: 'panel', id: 'sec-data' }, [el('h3', { text: 'Kiểm tra dữ liệu: ' + D.words.length + ' từ, ' + D.readings.length + ' bài — ' + ne + ' lỗi, ' + nw + ' cảnh báo' }),
       W.length ? list : el('p', { class: 'good-line', text: 'Dữ liệu ổn ✔' })]));
     // công cụ CSV
     var out = el('div', { class: 'csv-out' }), file = el('input', { type: 'file', accept: '.csv,text/csv', id: 'csv-file' });
@@ -925,7 +930,7 @@
       };
       rd.readAsText(f, 'utf-8');
     });
-    wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Bảng từ' }),
+    if (sec === 'data') wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Bảng từ' }),
       el('p', { text: D.source === 'sheet' ? '✔ Đang đọc bảng từ trực tiếp từ trang "Bảng từ" trong Google Sheet (' + D.words.length + ' từ). Sửa trên Sheet, tải lại trang này là thấy.' : 'Đang dùng file words.json (' + D.words.length + ' từ).' }),
       D.sourceNote ? el('p', { class: 'warn', text: 'Lưu ý: ' + D.sourceNote }) : null,
       el('p', { text: D.readingsSource === 'sheet' ? '✔ Bài đọc và đoạn vận dụng đang đọc từ trang "Bài đọc" / "Đoạn vận dụng" trong Google Sheet (' + D.readings.length + ' bài).' : 'Bài đọc đang dùng readings.json trên GitHub (chưa có bài nào ở trang "Bài đọc" của Sheet).' }),
@@ -934,7 +939,7 @@
       el('div', { class: 'row' }, [file, el('button', { class: 'btn ghost small', type: 'button', text: 'Tải bảng từ hiện tại (CSV)', onclick: function () { download('bang-tu.csv', wordsToCSV(D.words), 'text/csv'); } })]), out]));
     // webhook
     var whOut = el('div', { class: 'dim', role: 'status' });
-    wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Ghi Google Sheet' }),
+    if (sec === 'data') wrap.appendChild(el('div', { class: 'panel' }, [el('h3', { text: 'Ghi Google Sheet' }),
       el('p', { text: V.Logger.enabled() ? '✔ Đã cấu hình webhook. Kết quả ghi vào các trang: "Từ vựng", "Từ vựng - chi tiết" (và "Từ khó" sau khi chạy tổng hợp).' : 'Lưu ý: chưa dán địa chỉ Apps Script vào vocab-config.js (webhookUrl) — kết quả chưa được ghi lên Sheet.' }),
       el('div', { class: 'row' }, [el('button', { class: 'btn ghost small', type: 'button', text: 'Kiểm tra kết nối Google Sheet', onclick: function () { testWebhook(whOut); } })]),
       whOut,
@@ -998,6 +1003,7 @@
     dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 9h.01M9 15h.01M15 15h.01M12 12h.01"/>',
     down: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>',
     scale: '<path d="M12 3v18M7 21h10M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+    doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', chev: '<path d="M9 6l6 6-6 6"/>', chevd: '<path d="M6 9l6 6 6-6"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', loop: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'
   };
   V.ico = ico;
@@ -1077,12 +1083,21 @@
       var on = key === k;
       return el('a', { class: 'nav' + (on ? ' on' : ''), href: href, title: collapsed ? label : null, 'aria-current': on ? 'page' : null }, [ico(icon), el('span', { class: 'lbl', text: label }), badge ? el('span', { class: 'badge lbl', text: String(badge) }) : null]);
     }
-    var items = [nav('sets', '#/', 'sets', 'Bộ từ của lớp'), nav('review', '#/review', 'review', 'Ôn cách quãng', due || null), nav('core', '#/core', 'core', 'Kho từ core'), nav('tests', '#/tests', 'test', 'Ôn cả Test')];
+    var items = [nav('sets', '#/', 'sets', 'Bộ từ của lớp'), nav('review', '#/review', 'review', 'Ôn cách quãng', u.teacher ? null : (due || null)), nav('core', '#/core', 'core', 'Kho từ core'), nav('tests', '#/tests', 'test', 'Ôn cả Test')];
     if (!u.teacher) items.push(nav('me', '#/me', 'me', 'Tiến độ của em'));   // giáo viên không có "tiến độ của em": xem tiến độ HỌC SINH ở mục bên dưới
     if (u.teacher) {
       sideEl.appendChild(el('nav', { class: 'side-nav side-teacher', 'aria-label': 'Công cụ giáo viên' }, [el('div', { class: 'f-label lbl', text: 'GIÁO VIÊN' }),
-        nav('teacher-progress', '#/teacher?sec=progress', 'me', 'Học sinh & tiến độ'), nav('teacher-assign', '#/teacher?sec=assign', 'assign', 'Giao từ · ngày mở'), nav('teacher-qa', '#/teacher?sec=qa', 'qa', 'Chế độ kiểm tra (QA)'), nav('teacher-data', '#/teacher?sec=data', 'check', 'Kiểm tra dữ liệu')]));
-      sideEl.appendChild(el('nav', { class: 'side-nav side-try', 'aria-label': 'Dùng thử như học sinh' }, [el('div', { class: 'f-label lbl', text: 'DÙNG THỬ NHƯ HỌC SINH' })].concat(items)));
+        nav('teacher-progress', '#/teacher?sec=progress', 'me', 'Học sinh & tiến độ'), nav('teacher-assign', '#/teacher?sec=assign', 'assign', 'Giao từ · ngày mở'),
+        nav('teacher-export', '#/teacher?sec=export', 'doc', 'Xuất đề kiểm tra'), nav('teacher-data', '#/teacher?sec=data', 'check', 'Kiểm tra dữ liệu')]));
+      // nhóm "Dùng thử như học sinh": thu gọn sẵn; tự mở khi đang ở một mục trong nhóm; nhớ lựa chọn trên trình duyệt
+      var inTry = ['sets', 'review', 'core', 'tests', 'teacher-try'].indexOf(key) >= 0;
+      if (App.tryOpen == null) App.tryOpen = U.lsGet('vocab.tryOpen') === '1';
+      if (inTry && !App.tryOpen) { App.tryOpen = true; U.lsSet('vocab.tryOpen', '1'); }
+      var tryItems = items.concat([nav('teacher-try', '#/teacher?sec=try', 'sliders', 'Tuỳ chọn dùng thử')]);
+      sideEl.appendChild(el('nav', { class: 'side-nav side-try' + (App.tryOpen ? ' open' : ''), 'aria-label': 'Dùng thử như học sinh' }, [
+        el('button', { class: 'side-grp-h', type: 'button', id: 'side-try-toggle', 'aria-expanded': App.tryOpen ? 'true' : 'false', title: 'Dùng thử như học sinh',
+          onclick: function () { App.tryOpen = !App.tryOpen; U.lsSet('vocab.tryOpen', App.tryOpen ? '1' : '0'); renderSide(); } },
+          [el('span', { class: 'lbl', text: 'DÙNG THỬ NHƯ HỌC SINH' }), ico(App.tryOpen ? 'chevd' : 'chev')])].concat(App.tryOpen ? tryItems : [])));
     } else sideEl.appendChild(el('nav', { class: 'side-nav', 'aria-label': 'Menu chính' }, items));
     if (key === 'sets' && (visibleSets().length >= FILTER_MIN || filterActive())) sideEl.appendChild(filterBox('lbl-only'));
     sideEl.appendChild(el('div', { class: 'side-fill' }));
@@ -1093,7 +1108,7 @@
     var m = /^\/run\/(.+)$/.exec(h);
     if (m) { var r = decodeURIComponent(m[1]); return /^test:/.test(r) ? 'tests' : /^core:/.test(r) ? 'core' : 'sets'; }
     if (h === '/core') return 'core'; if (h === '/review') return 'review'; if (h === '/tests') return 'tests'; if (h === '/me') return 'me';
-    if (h === '/teacher') { var s = /sec=(\w+)/.exec(q || ''); return 'teacher-' + (s ? s[1] : 'assign'); }
+    if (h === '/teacher') { var s = /sec=(\w+)/.exec(q || ''), sk = s ? s[1] : 'assign'; return 'teacher-' + (sk === 'qa' ? 'try' : sk); }
     return 'sets';
   }
   // thẻ "Ôn cả Test" (dùng ở trang chủ và trang "Ôn cả Test")
@@ -1168,7 +1183,8 @@
     else if (h === '/tests') viewTests();
     else if (h === '/me') { if (App.user.teacher) go('#/teacher?sec=progress'); else viewMe(); }
     else if (h === '/teacher' && /sec=progress/.test(q)) { if (!App.user.teacher) go('#/'); else V.Progress.view(); }
-    else if (h === '/teacher') { viewTeacher(); var sec = /sec=(\w+)/.exec(q), tg = sec && document.getElementById('sec-' + sec[1]); if (tg) tg.scrollIntoView(); }
+    else if (h === '/teacher' && /sec=export/.test(q)) { if (!App.user.teacher) go('#/'); else V.TestExport.view(); }
+    else if (h === '/teacher') { var sec = /sec=(\w+)/.exec(q); viewTeacher(sec && sec[1]); }
     else viewHome();
   }
 
@@ -1199,7 +1215,7 @@
         el('p', { class: 'dim', text: 'Kiểm tra đường dẫn trong vocab-config.js và các file trong thư mục vocab-data/.' })]));
     });
   }
-  App.i = { user: function () { return App.user; }, stopCurrent: stopCurrent, theme: theme, mount: mount, partRuns: partRuns, levelList: levelList, avail: avail, levelLabel: levelLabel, typesIn: typesIn, webhookJson: webhookJson };
+  App.i = { user: function () { return App.user; }, stopCurrent: stopCurrent, theme: theme, mount: mount, partRuns: partRuns, levelList: levelList, avail: avail, levelLabel: levelLabel, typesIn: typesIn, webhookJson: webhookJson, userPrograms: userPrograms };
   App.boot = boot; App.go = go; App.playLevel = playLevel; App.idsFor = idsFor; App.getRun = getRun; App.pickCore = pickCore; App.avail = avail;
   document.addEventListener('DOMContentLoaded', boot);
 })(window);
