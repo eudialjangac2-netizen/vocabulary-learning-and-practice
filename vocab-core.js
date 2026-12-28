@@ -555,6 +555,16 @@
             }
           });
           if (new Set(exs.map(function (x) { return x.toLowerCase(); })).size < exs.length) add('warn', w.id, 'Có câu ví dụ MỚI trùng nhau');
+          // câu ví dụ MỚI không được giống câu đã thấy ở flashcard / bài đọc: nếu giống thì Vận dụng chỉ là nhìn lại câu cũ
+          var seen = [];
+          if (w.exReading) { if (typeof w.exReading === 'string') seen.push(w.exReading); else Object.keys(w.exReading).forEach(function (k) { seen.push(w.exReading[k]); }); }
+          w.readings.forEach(function (rid) {
+            var rr = rids[rid]; if (!rr) return;
+            U.sentences((rr.text || []).join(' ')).forEach(function (sn) { if (U.findMatches(sn, w).length) seen.push(sn); });
+          });
+          var sk = function (t) { return U.norm(String(t).replace(/\[\[([^@\]|]+)[^\]]*\]\]/g, '$1')).replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim(); };
+          var seenK = seen.map(sk).filter(Boolean);
+          exs.forEach(function (ex, xi) { var k = sk(ex); if (k && seenK.indexOf(k) >= 0) add('warn', w.id, 'Câu ví dụ MỚI #' + (xi + 1) + ' giống câu đã thấy ở flashcard hoặc bài đọc — Vận dụng sẽ chỉ là nhìn lại câu cũ, hãy viết câu khác'); });
         }
         if (!w.synonyms.length) add('warn', w.id, 'Từ core chưa có từ/cụm đồng nghĩa (cần cho cloze Vận dụng 4)');
       }
