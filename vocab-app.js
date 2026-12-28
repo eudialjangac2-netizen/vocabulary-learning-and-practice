@@ -387,9 +387,11 @@
     var form;
     if (mode === 'student') {
       var cd = el('input', { type: 'text', id: 'login-student', placeholder: 'Ví dụ: C260123AB', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-describedby': 'login-hint' });
+      var cl = el('input', { type: 'text', id: 'login-class', placeholder: 'Ví dụ: 72PETRB', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
       if (msg) cd.className = 'bad';
-      form = el('form', { class: 'panel login', onsubmit: function (e) { e.preventDefault(); loginStudent(cd.value, err, btn, cd); } }, head.concat([
-        el('label', {}, ['Mã học sinh', cd, el('span', { class: 'hint', id: 'login-hint', text: 'Mã gồm C260, 3 số và 2 chữ cái viết tắt tên.' })]), err, btn,
+      form = el('form', { class: 'panel login', onsubmit: function (e) { e.preventDefault(); loginStudent(cd.value, cl.value, err, btn, cd, cl); } }, head.concat([
+        el('label', {}, ['Mã học sinh', cd, el('span', { class: 'hint', id: 'login-hint', text: 'Mã gồm C260, 3 số và 2 chữ cái viết tắt tên.' })]),
+        el('label', {}, ['Mã lớp', cl, el('span', { class: 'hint', text: 'Mã lớp do giáo viên đưa, ví dụ 72PETRB.' })]), err, btn,
         el('div', { class: 'login-foot' }, ['Quên mã? Hỏi giáo viên của em. · ', el('button', { class: 'linkish', type: 'button', id: 'to-teacher', text: 'Giáo viên đăng nhập', onclick: function () { viewLogin('', 'teacher'); } })])]));
       mount(form); cd.focus();
     } else {
@@ -420,9 +422,9 @@
       return { state: 'off' };
     });
   }
-  // Tra MÃ HỌC SINH (Apps Script bản mới trả v:2; bản cũ không có v → coi là 'off' để quay về form cũ, tránh báo sai mã oan)
-  function lookupStudent(code) {
-    return webhookJson('action=login&student=' + encodeURIComponent(code)).then(function (r) {
+  // Tra MÃ HỌC SINH + MÃ LỚP (Apps Script bản mới trả v:2; bản cũ không có v → coi là 'off' để quay về form cũ, tránh báo sai mã oan)
+  function lookupStudent(code, cls) {
+    return webhookJson('action=login&student=' + encodeURIComponent(code) + '&class=' + encodeURIComponent(cls)).then(function (r) {
       if (r.state !== 'json') return r;
       var j = r.j;
       if (j && j.ok && j.role === 'student') return { state: 'ok', j: j };
@@ -446,6 +448,7 @@
         var k = localStorage.key(i);
         if (k.indexOf(prefix) !== 0 || k === nk || /\.T$/.test(k)) continue;
         var ot = k.slice(prefix.length).split(' ').filter(String), inter = ot.filter(function (t) { return toks.indexOf(t) >= 0; }).length, uni = ot.length + toks.length - inter, sc = uni ? inter / uni : 0;
+        if (user.studentCode && ot.join(' ') === U.norm(user.studentCode)) sc = 2;   // trước đây học sinh có thể đã gõ chính mã học sinh vào ô tên
         if (sc > bestScore) { bestScore = sc; best = k; }
       }
       if (best && bestScore >= 0.5) localStorage.setItem(nk, localStorage.getItem(best));
@@ -456,20 +459,20 @@
     try { sessionStorage.setItem('vocab.session', JSON.stringify(user)); } catch (e) { /* bỏ qua */ }
     start(user);
   }
-  async function loginStudent(code, errEl, btn, inp) {
-    var cd = String(code || '').trim().replace(/\s+/g, '');
-    if (!cd) { errEl.textContent = 'Nhập mã học sinh nhé.'; inp.className = 'bad'; return; }
-    errEl.textContent = ''; inp.className = ''; btn.disabled = true; btn.textContent = 'Đang kiểm tra…';
-    var r = await lookupStudent(cd);
+  async function loginStudent(code, cls, errEl, btn, inp, inp2) {
+    var cd = String(code || '').trim().replace(/\s+/g, ''), cc = String(cls || '').trim().replace(/\s+/g, '');
+    if (!cd || !cc) { errEl.textContent = !cd ? 'Nhập mã học sinh nhé.' : 'Nhập mã lớp nhé.'; inp.className = cd ? '' : 'bad'; inp2.className = cc ? '' : 'bad'; return; }
+    errEl.textContent = ''; inp.className = ''; inp2.className = ''; btn.disabled = true; btn.textContent = 'Đang kiểm tra…';
+    var r = await lookupStudent(cd, cc);
     btn.disabled = false; btn.textContent = 'Vào học';
     if (r.state === 'ok') {
       var j = r.j, user = { name: j.name || cd.toUpperCase(), studentCode: String(j.studentCode || cd).toUpperCase(), classCode: String(j.classCode || '').toUpperCase(), teacher: false, program: j.program || 'IELTS' };
       migrateLegacyKey(user); enter(user); return;
     }
     if (r.state === 'off') { viewLogin('Hệ thống đăng nhập đang được cập nhật. Em nhập họ tên và mã lớp nhé.', 'old'); return; }
-    inp.className = 'bad';
+    if (r.state !== 'net') { inp.className = 'bad'; inp2.className = 'bad'; }
     errEl.textContent = r.state === 'net' ? 'Chưa kiểm tra được mã (mạng yếu?). Thử lại sau vài giây nhé.'
-      : r.state === 'noclass' ? 'Mã này chưa được gán lớp. Hỏi giáo viên nhé.' : 'Chưa tìm thấy mã này. Em kiểm tra lại chữ và số, hoặc hỏi giáo viên nhé.';
+      : r.state === 'noclass' ? 'Mã này chưa được gán lớp. Hỏi giáo viên nhé.' : 'Mã học sinh hoặc mã lớp chưa khớp. Em kiểm tra lại chữ và số, hoặc hỏi giáo viên nhé.';
   }
   async function login(name, code, errEl, btn, mode) {
     var teacherMode = mode === 'teacher';
