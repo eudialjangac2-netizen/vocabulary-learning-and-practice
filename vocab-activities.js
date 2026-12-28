@@ -49,12 +49,15 @@
   }
 
   /* ---------------- đáp án nhiễu ---------------- */
+  // Hai từ có CÙNG nghĩa tiếng Việt (bảng từ chưa phân biệt) không được cùng xuất hiện làm cặp/đáp án dễ gây hiểu nhầm
+  function viKey(w) { return U.norm(w && w.vi || ''); }
+  Act.util = Act.util || {}; Act.util.viKey = viKey;
   // chọn n TỪ nhiễu (chuỗi) cho câu "cho nghĩa chọn từ"
   function wordOptions(w, pool, n) {
     var out = [];
     U.shuffle(w.distractors || []).forEach(function (d) { if (out.length < n && d.toLowerCase() !== w.word.toLowerCase() && out.indexOf(d) < 0) out.push(d); });
     if (out.length < n) {
-      pool.filter(function (x) { return x.id !== w.id && out.indexOf(x.word) < 0; })
+      pool.filter(function (x) { return x.id !== w.id && out.indexOf(x.word) < 0 && (!viKey(w) || viKey(x) !== viKey(w)); })
         .map(function (x) { return { x: x, s: relScore(w, x) }; }).sort(function (a, b) { return b.s - a.s; })
         .forEach(function (o) { if (out.length < n) out.push(o.x.word); });
     }
@@ -542,6 +545,10 @@
         locked = true; input.disabled = true; check.hidden = true;
         var r = U.checkAnswer(v, w.word, w);
         if (r === 'ok') { fb.className = 'fb good'; fb.textContent = '✓ Chính xác!'; setTimeout(function () { end(true); }, CFG().ui.advanceMs); return; }
+        if (recall && viKey(w)) {   // nhìn nghĩa gõ từ: từ khác trong bảng từ có CÙNG nghĩa Việt (và cùng loại từ) cũng được chấp nhận
+          var alt = D.words.filter(function (x) { return x.id !== w.id && viKey(x) === viKey(w) && (x.pos || '') === (w.pos || '') && U.checkAnswer(v, x.word, x) === 'ok'; })[0];
+          if (alt) { fb.className = 'fb good'; fb.innerHTML = '✓ Đúng nghĩa! Từ cần nhớ ở bài này là <b>' + esc(w.word) + '</b> (<b>' + esc(alt.word) + '</b> cũng có cùng nghĩa trong bảng từ).'; setTimeout(function () { end(true); }, Math.max(CFG().ui.advanceMs, 1800)); return; }
+        }
         fb.className = 'fb bad';
         var msg = r === 'near' ? '≈ Gần đúng! Bạn sai 1 chữ cái.' : r === 'form' ? '≈ Đúng từ nhưng sai dạng từ.' : '✗ Chưa đúng.';
         fb.innerHTML = msg + '<div class="explain">Đáp án: <b>' + esc(w.word) + '</b> ' + esc(w.ipa || '') + '<br><span class="vi">' + esc(w.vi) + '</span></div>';
@@ -610,13 +617,23 @@
         colM.forEach(function (t) { wrapM.appendChild(t); });
       } else { colM.push(tm); wrapM.appendChild(tm); }
     }
+    function onScreenVi(skipM) {   // nghĩa Việt đang có trên màn hình (bỏ ô sắp được thay)
+      var o = {}; colM.forEach(function (t, i) { var s = t && t.querySelector && t.querySelector('.tm'); if (i !== skipM && s && !t.classList.contains('ok')) o[U.norm(s.textContent)] = 1; }); return o;
+    }
+    function takeNext(skipM) {   // lấy từ kế tiếp trong hàng đợi, tránh trùng nghĩa Việt với cặp đang hiện
+      var seenVi = onScreenVi(skipM), k = 0;
+      for (var q = 0; q < queue.length; q++) if (!seenVi[viKey(queue[q])]) { k = q; break; }
+      return queue.splice(k, 1)[0];
+    }
     function refill(slotW, slotM) {
-      if (queue.length) { addPair(queue.shift(), slotW, slotM); return true; }
+      if (queue.length) { addPair(takeNext(slotM), slotW, slotM); return true; }
       if (slotW != null) { wrapW.children[slotW].remove(); wrapM.children[slotM].remove(); colW.splice(slotW, 1); colM.splice(slotM, 1); }
       return false;
     }
     // vị trí ban đầu: bốc đủ N cặp rồi xáo riêng từng cột
-    var first = []; while (first.length < N && queue.length) first.push(queue.shift());
+    var first = [], firstVi = {};
+    for (var qi = 0; first.length < N && qi < queue.length;) { var kk = viKey(queue[qi]); if (firstVi[kk]) { qi++; continue; } firstVi[kk] = 1; first.push(queue.splice(qi, 1)[0]); }
+    while (first.length < N && queue.length) first.push(queue.shift());
     var orderW = U.shuffle(first), orderM = U.shuffle(first);
     orderW.forEach(function (w) { var t = tile('w', w); colW.push(t); wrapW.appendChild(t); });
     orderM.forEach(function (w) { var t = tile('m', w); colM.push(t); wrapM.appendChild(t); });
@@ -634,7 +651,7 @@
     function evaluate() {
       busy = true;
       var tw = sel.w, tm = sel.m, wid = tw.dataset.wid, mid = tm.dataset.wid;
-      if (wid === mid) {
+      if (wid === mid || (viKey(D.byId[wid]) && viKey(D.byId[wid]) === viKey(D.byId[mid]))) {   // cùng nghĩa Việt: coi là đúng
         tw.classList.add('ok'); tm.classList.add('ok'); banner.textContent = '';
         setTimeout(function () {
           var sw = colW.indexOf(tw), sm = colM.indexOf(tm);
@@ -958,5 +975,5 @@
   // Buổi 1: fc, copy, rec1, rec1b, rec2, cmp1, cmp2 · Buổi 2: bub, cmp3, app1–app4. Cấp 'rev' chỉ còn dùng cho mục "Ôn cách quãng" ở trang chủ.
   // app2 (đoạn văn) chỉ hiện ở bài Reading CÓ đoạn vận dụng; bộ không có đoạn văn thì bỏ app2 (trùng app1 ở chế độ câu).
   Act.LEVEL_ORDER = { reading: ['fc', 'copy', 'rec1', 'rec1b', 'rec2', 'cmp1', 'cmp2', 'bub', 'cmp3', 'app1', 'app2', 'app3', 'app4'], core: ['fc', 'copy', 'rec2', 'cmp1', 'cmp2', 'bub', 'cmp3', 'app1', 'app3', 'app4'], test: ['fc', 'copy', 'rec2', 'cmp1', 'cmp2', 'bub', 'cmp3', 'app1', 'app3', 'app4'] };
-  Act.util = { qM2W: qM2W, qW2M: qW2M, qSentence: qSentence, formOptions: formOptions, splitBatches: splitBatches, passageBlocks: passageBlocks, sentenceBlocks: sentenceBlocks, passagePlan: passagePlan };
+  Act.util = { viKey: viKey, qM2W: qM2W, qW2M: qW2M, qSentence: qSentence, formOptions: formOptions, splitBatches: splitBatches, passageBlocks: passageBlocks, sentenceBlocks: sentenceBlocks, passagePlan: passagePlan };
 })(window);

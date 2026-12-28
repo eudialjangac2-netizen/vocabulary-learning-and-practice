@@ -559,6 +559,13 @@
         if (!w.synonyms.length) add('warn', w.id, 'Từ core chưa có từ/cụm đồng nghĩa (cần cho cloze Vận dụng 4)');
       }
     });
+    var byVi = {};   // hai từ cùng nghĩa Việt: học sinh khó phân biệt, câu ghép/trắc nghiệm dễ mơ hồ
+    words.forEach(function (w) { var k = U.norm(w.vi || ''); if (k) (byVi[k] = byVi[k] || []).push(w); });
+    Object.keys(byVi).forEach(function (k) {
+      if (byVi[k].length > 1) byVi[k].forEach(function (w) {
+        add('warn', w.id, 'Nghĩa Việt "' + w.vi + '" trùng với: ' + byVi[k].filter(function (x) { return x !== w; }).map(function (x) { return x.word; }).join(', ') + ' — hãy sửa nghĩa Việt cho khác nhau hoặc ghi cột contrast/contrast_note');
+      });
+    });
     (readings || []).forEach(function (r) {
       var txt = (r.text || []).join('\n');
       var ws = words.filter(function (w) { return w.readings.indexOf(r.id) >= 0; });

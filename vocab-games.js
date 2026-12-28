@@ -239,6 +239,11 @@
         locked = true; input.disabled = true; check.hidden = true;
         var r = U.checkAnswer(v, w.word, w);
         if (r === 'ok') { fb.className = 'fb good'; fb.textContent = '✓ Chính xác!'; setTimeout(function () { end(true); }, CFG().ui.advanceMs); return; }
+        var vk = Act.util.viKey;
+        if (!topic && vk(w)) {   // từ khác trong bảng từ có CÙNG nghĩa Việt và loại từ cũng được chấp nhận
+          var alt = D.words.filter(function (x) { return x.id !== w.id && vk(x) === vk(w) && (x.pos || '') === (w.pos || '') && U.checkAnswer(v, x.word, x) === 'ok'; })[0];
+          if (alt) { fb.className = 'fb good'; fb.innerHTML = '✓ Đúng nghĩa! Từ cần nhớ ở bài này là <b>' + esc(w.word) + '</b> (<b>' + esc(alt.word) + '</b> cũng có cùng nghĩa trong bảng từ).'; setTimeout(function () { end(true); }, Math.max(CFG().ui.advanceMs, 1800)); return; }
+        }
         fb.className = 'fb bad';
         var msg = r === 'near' ? '≈ Gần đúng! Bạn sai 1 chữ cái.' : r === 'form' ? '≈ Đúng từ nhưng sai dạng từ.' : '✗ Chưa đúng.';
         fb.innerHTML = msg + '<div class="explain">Đáp án: <b>' + esc(w.word) + '</b> ' + esc(w.ipa || '') + '<br><span class="vi">' + esc(w.vi) + '</span></div>';
