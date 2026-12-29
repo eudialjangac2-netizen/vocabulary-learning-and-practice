@@ -14,7 +14,7 @@
   function G() {
     var g = CFG().games || {};
     return { gapMs: g.gapMs || 1400, loopCap: g.loopCap || 8, bubbles: g.bubbles || 8, requeueMax: g.requeueMax == null ? 2 : g.requeueMax,
-      rise: g.rise || 8, spawnMs: g.spawnMs || 0, copyGiveUp: g.copyGiveUp || 3 };
+      rise: g.rise || 3.6, spawnMs: g.spawnMs || 0, copyGiveUp: g.copyGiveUp || 3 };
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function clear(n) { n.innerHTML = ''; }
@@ -300,11 +300,34 @@
     return [w].concat(cand);
   }
   var SPEEDS = { slow: ['Chậm', 1.35], mid: ['Vừa', 1], fast: ['Nhanh', 0.75] };
+  /* Xếp bóng theo "túi": mỗi lượt gồm quả đúng + các từ nhiễu cố định của từ đó, xáo thành một lượt rồi bay lần lượt.
+     Mọi từ xuất hiện số lần bằng nhau (không lộ đáp án qua tần suất), vị trí quả đúng ngẫu nhiên, cách nhau 2–7 quả,
+     không có hai quả giống nhau liền kề. fixed = các từ nhiễu cố định của từ này. */
+  function makeBag(target, fixed, rnd) {
+    rnd = rnd || U.rand;
+    var M = fixed.length + 1, bag = [], prev = -1, last = null;
+    function ri(n) { return Math.floor(rnd() * n); }
+    function shuf(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = ri(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    function refill() {
+      var hi = prev < 0 ? Math.min(3, M - 1) : Math.min(M - 1, 2 + prev), lo = Math.min(prev === M - 1 ? 1 : 0, hi);
+      var pn = lo + ri(hi - lo + 1), ds = shuf(fixed), j, t;
+      if (last && ds.length > 1 && ds[0] === last && last !== target) { j = ds.findIndex(function (x) { return x !== last; }); t = ds[0]; ds[0] = ds[j]; ds[j] = t; }
+      var r = ds.slice(); r.splice(pn, 0, target);
+      if (pn !== 0 && last && r[0] === last) {
+        j = r.findIndex(function (x, i) { return i > 0 && x !== last && x !== target; });
+        if (j > 0) { t = r[0]; r[0] = r[j]; r[j] = t; }
+      }
+      prev = r.indexOf(target); bag = r;
+    }
+    return { next: function () { if (!bag.length) refill(); last = bag.shift(); return last; } };
+  }
+  Act.bubbleBag = makeBag;      // để kiểm thử
   function bubbleOne(ctx, it, i, n, listWords) {
     return new Promise(function (resolve) {
       clear(ctx.stage);
       var w = it.w, g = G(), cands = pickBubbles(w, listWords, ctx.pool || D.words), distract = cands.slice(1);
-      var wrongSet = {}, nWrong = 0, finished = false, spawned = 0, lastLane = -1, timer = null;
+      var fixed = U.shuffle(distract).slice(0, 4), bag = makeBag(w, fixed);      // 4 từ nhiễu cố định, chọn ngẫu nhiên trong các từ giống nhất
+      var wrongSet = {}, nWrong = 0, finished = false, lastLane = -1, timer = null;
       if (ctx.stillBubbles == null) ctx.stillBubbles = !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
       ctx.bubbleSpeed = ctx.bubbleSpeed || 'mid';
       var holder = el('div', { class: 'loop-holder' }), loop = startLoop(ctx, playerFor(it), holder);
@@ -323,34 +346,29 @@
         } else {
           node.classList.remove('wobble'); void node.offsetWidth; node.classList.add('wobble', 'bad');
           if (!wrongSet[b.id]) { wrongSet[b.id] = 1; nWrong++; }
-          showHint(); markGlow();
+          showHint();
         }
       }
-      function markGlow() { if (nWrong >= 2) Array.prototype.forEach.call(field.querySelectorAll('.bubble[data-id="' + w.id + '"]'), function (x) { x.classList.add('glow'); }); }
       function makeBubble(b) {
         var node = el('button', { type: 'button', class: 'bubble', 'data-word': b.word, 'data-id': b.id, text: b.word });
         node.addEventListener('click', function () { clickBubble(b, node); });
         return node;
       }
-      function nextBubble() {          // quả đúng bay lại đều đặn: cứ 3 quả có 1 quả đúng (quả thứ 2 của mỗi bộ ba)
-        var pick = spawned % 3 === 1 ? w : distract[Math.floor(U.rand() * distract.length)];
-        spawned++; return pick;
-      }
+      function nextBubble() { return bag.next(); }
       function spawn() {
         if (finished || ctx.aborted || !field.isConnected) return;
         var b = nextBubble(), node = makeBubble(b), lane = Math.floor(U.rand() * 4);
         if (lane === lastLane) lane = (lane + 1 + Math.floor(U.rand() * 3)) % 4; lastLane = lane;
-        var wrap = el('div', { class: 'bub-wrap', style: 'left:' + (6 + lane * 23) + '%;animation-duration:' + dur().toFixed(1) + 's' }, [node]);
-        field.appendChild(wrap); if (nWrong >= 2 && b.id === w.id) node.classList.add('glow');
+        var wrap = el('div', { class: 'bub-wrap', style: 'left:' + (6 + lane * 23) + '%;animation-duration:' + dur().toFixed(2) + 's' }, [node]);
+        field.appendChild(wrap);
         setTimeout(function () { if (wrap.parentNode && !node.classList.contains('pop')) wrap.remove(); }, dur() * 1000 + 200);
-        timer = setTimeout(spawn, g.spawnMs || Math.round(dur() * 1000 / 2.2));
+        timer = setTimeout(spawn, g.spawnMs || Math.round(dur() * 1000 / 3));
       }
       function startField() {
-        clearTimeout(timer); clear(field); spawned = 0;
+        clearTimeout(timer); clear(field); bag = makeBag(w, fixed);
         field.className = 'bubble-field' + (ctx.stillBubbles ? ' still' : ' rising');
         if (ctx.stillBubbles) U.shuffle(cands).forEach(function (b) { field.appendChild(makeBubble(b)); });     // chế độ đứng yên: tất cả bóng nằm sẵn
         else timer = setTimeout(spawn, 250);
-        markGlow();
       }
       function drawControls() {
         clear(controls);

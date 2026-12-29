@@ -248,7 +248,7 @@ textarea.copy-in { resize: none; font-size: 1.1rem; }
 .bubble-card .bubble-hint { min-height: 1.4em; margin-top: 6px; }
 .bubble-field { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 12px; padding: 14px 4px 8px; min-height: 260px; }
 .bubble-field.rising { display: block; position: relative; height: 370px; overflow: hidden; padding: 0; border-radius: 16px; background: linear-gradient(#eef6ff, #f7f2ff); border: 1px solid #dfd6f7; }
-.bub-wrap { position: absolute; bottom: 6px; animation: bubRise 8s linear forwards; will-change: transform; }
+.bub-wrap { position: absolute; bottom: 6px; animation: bubRise 3.6s linear forwards; will-change: transform; }
 .bub-wrap .bubble { animation: bubSway 2.4s ease-in-out infinite alternate; }
 @keyframes bubRise { from { transform: translateY(110px); } to { transform: translateY(-440px); } }
 @keyframes bubSway { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
@@ -257,7 +257,6 @@ textarea.copy-in { resize: none; font-size: 1.1rem; }
 .bubble:hover { border-color: var(--accent); }
 .bubble.wobble { animation: bubbleWobble .5s; }
 .bubble.bad { border-color: #e0525c; background: #ffe3e5; }
-.bubble.glow { border-color: #f2a900; box-shadow: 0 0 0 5px rgba(242, 169, 0, .35), 0 0 18px rgba(242, 169, 0, .6); }
 .bubble.pop { animation: bubblePop .35s forwards; border-color: var(--good); background: #e3f8e8; }
 .bubble-ctl { margin-top: 8px; gap: 6px; flex-wrap: wrap; }
 @keyframes bubbleBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
