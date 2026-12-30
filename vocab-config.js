@@ -80,7 +80,7 @@ window.VOCAB.CONFIG = {
   audio: { mode: 'auto', basePath: 'audio/vocab/', lang: 'en-GB', rate: 0.9, dictationRate: 0.8 },
 
   /* ---- Nhận biết 1 mức 2 (nghe cả bài, chọn từ) ---- */
-  listen: { rate: 0.9, failLimit: 2 },             // failLimit: số lần máy không phát được tiếng thì chuyển sang chế độ không âm thanh
+  listen: { rate: 0.9, failLimit: 2, fullMaxWords: 450 },   // fullMaxWords: bài ≤ số từ này thì hiện và đọc ĐỦ cả bài; dài hơn thì chỉ các đoạn có từ cần chọn             // failLimit: số lần máy không phát được tiếng thì chuyển sang chế độ không âm thanh
 
   /* ---- Nhịp giao diện (mili-giây) ---- */
   ui: { advanceMs: 800, audioGapMs: 450 },

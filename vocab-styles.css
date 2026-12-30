@@ -229,7 +229,8 @@ body.is-student .stage input { -webkit-user-select: text; user-select: text; }
 .listen-chip.miss { animation: shake .4s; background: var(--bad-soft); }
 .lslot { display: inline-block; letter-spacing: 1px; color: #888; border-bottom: 2px dashed #bbb; padding: 0 4px; }
 .lslot.now { color: var(--bad); border-bottom-color: var(--bad); animation: pulse 1.1s infinite alternate; }
-.lsent { animation: fadein .35s; }
+.lsent { animation: fadein .35s; border-radius: 6px; transition: background .2s; }
+.lsent.cur { background: #fff3c4; box-shadow: 0 0 0 3px #fff3c4; }
 .lgap { color: var(--muted, #888); }
 .got-now { font-weight: 700; }
 @keyframes fadein { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }

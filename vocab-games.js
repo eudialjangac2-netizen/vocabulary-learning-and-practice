@@ -74,7 +74,7 @@
     return new Promise(function (resolve) {
       clear(ctx.stage);
       var b = el('button', { class: 'btn primary big', type: 'button', id: 'game-ready', onclick: function () { document.removeEventListener('keydown', onKey); resolve(); } }, [V.ico('play'), ' Sẵn sàng']);
-      function onKey(e) { if (e.key === 'Enter') b.click(); }
+      function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); b.click(); } }
       document.addEventListener('keydown', onKey);
       ctx.stage.appendChild(el('div', { class: 'q-card game-ready' }, [head(label, i, n),
         el('div', { class: 'qprompt' }, [
@@ -114,7 +114,7 @@
         fb.innerHTML = msg + '<div class="explain">Đáp án: <b>' + esc(w.word) + '</b> ' + esc(w.ipa || '') + '<br><span class="vi">' + esc(w.vi) + '</span><br><span class="dim small">Từ này sẽ quay lại sau vài mục nữa.</span></div>';
         next.hidden = false; next.focus(); next.onclick = function () { end(false); };
       }
-      function onKey(e) { if (e.key === 'Enter') { if (!locked) submit(); else if (!next.hidden) next.click(); } }
+      function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); if (!locked) submit(); else if (!next.hidden) next.click(); } }   // preventDefault: không để cùng cú Enter đó kích hoạt luôn nút "Tiếp tục" vừa được focus
       check.onclick = submit; document.addEventListener('keydown', onKey);
       ctx.stage.appendChild(el('div', { class: 'q-card dict' }, [head('Nhận biết 2 · Nghe và viết', i, n),
         el('div', { class: 'qprompt' }, [el('div', { class: 'small', text: 'Nghe và gõ lại từ hoặc cụm từ bạn nghe được. Âm thanh tự đọc lặp lại cho đến khi bạn bấm Kiểm tra.' }),
@@ -249,7 +249,7 @@
         fb.innerHTML = msg + '<div class="explain">Đáp án: <b>' + esc(w.word) + '</b> ' + esc(w.ipa || '') + '<br><span class="vi">' + esc(w.vi) + '</span></div>';
         next.hidden = false; next.focus(); next.onclick = function () { end(false); };
       }
-      function onKey(e) { if (e.key === 'Enter') { if (!locked) submit(); else if (!next.hidden) next.click(); } }
+      function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); if (!locked) submit(); else if (!next.hidden) next.click(); } }   // preventDefault: không để cùng cú Enter đó kích hoạt luôn nút "Tiếp tục" vừa được focus
       check.onclick = submit; document.addEventListener('keydown', onKey);
       var meaning = el('div', { class: 'recall-vi' }, [el('span', { class: 'vi', text: w.vi }), w.pos ? el('span', { class: 'pos', text: w.pos }) : null]);
       var enLine = w.en ? el('div', { class: 'small dim recall-en', text: 'Nghĩa tiếng Anh: ' + w.en }) : null;
